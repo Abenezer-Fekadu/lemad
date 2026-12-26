@@ -1,0 +1,150 @@
+package app.lemad
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.provider.Telephony
+import android.view.WindowManager
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+
+/** What Dart asks of Android. There is one for the app on the screen, and one for work in the background. */
+class Native(private val context: Context, messenger: BinaryMessenger, private val activity: Activity? = null) : MethodChannel.MethodCallHandler {
+    private val channel = MethodChannel(messenger, "lemad/native").apply { setMethodCallHandler(this@Native) }
+    private val main = Handler(Looper.getMainLooper())
+    private var asking: Pair<Int, MethodChannel.Result>? = null
+    private var ready = false
+    private var payload: String? = null
+    var onDone: (() -> Unit)? = null
+
+    /** A notification was tapped, or the app was opened by one. */
+    fun opened(intent: Intent?) {
+        val p = intent?.getStringExtra(Notifier.PAYLOAD) ?: return
+        intent.removeExtra(Notifier.PAYLOAD)
+        if (ready) channel.invokeMethod("opened", p) else payload = p
+    }
+
+    /** True if the app is there to take the messages that wait in the queue. */
+    fun arrived(): Boolean {
+        if (!ready) return false
+        channel.invokeMethod("arrived", null)
+        return true
+    }
+
+    fun answered(code: Int) {
+        val (asked, result) = asking ?: return
+        if (code != asked) return
+        asking = null
+        result.success(if (code == SMS) can(Manifest.permission.READ_SMS) else canNotify())
+    }
+
+    private fun can(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    private fun canNotify() = Build.VERSION.SDK_INT < 33 || can(Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun ask(code: Int, permissions: Array<String>, result: MethodChannel.Result) {
+        val a = activity ?: return result.success(false)
+        asking?.second?.success(false)
+        asking = code to result
+        a.requestPermissions(permissions, code)
+    }
+
+    private fun <T> later(result: MethodChannel.Result, work: () -> T) = io.execute {
+        try {
+            val r = work()
+            main.post { result.success(r) }
+        } catch (e: Exception) {
+            main.post { result.error("failed", e.message, null) }
+        }
+    }
+
+    private fun start(result: MethodChannel.Result, intent: Intent) {
+        try {
+            (activity ?: context).startActivity(if (activity == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
+        }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "ready" -> {
+                ready = true
+                result.success(payload)
+                payload = null
+            }
+            "canReadSms" -> result.success(can(Manifest.permission.READ_SMS) && can(Manifest.permission.RECEIVE_SMS))
+            "askSms" -> ask(SMS, arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS), result)
+            // After a second no, or while Android restricts the app, the question is not even shown.
+            "smsBlocked" -> result.success(activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) == false)
+            "canNotify" -> result.success(canNotify())
+            "askNotify" -> if (Build.VERSION.SDK_INT >= 33) ask(NOTIFY, arrayOf(Manifest.permission.POST_NOTIFICATIONS), result) else result.success(true)
+            "readInbox" -> later(result) { inbox((call.arguments as Number).toLong()) }
+            "drain" -> later(result) { Queue.drain(context) }
+            "notify" -> {
+                Notifier.show(context, call.arguments as Map<*, *>)
+                result.success(null)
+            }
+            "cancel" -> {
+                Notifier.cancel(context, call.arguments as Int)
+                result.success(null)
+            }
+            "schedule" -> {
+                Daily.set(context, call.argument<Boolean>("on") == true, call.argument<Int>("minute") ?: 1260)
+                result.success(null)
+            }
+            "secure" -> {
+                activity?.window?.let {
+                    if (call.arguments == true) it.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else it.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                result.success(null)
+            }
+            "appSettings" -> start(result, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            "canInstall" -> result.success(context.packageManager.canRequestPackageInstalls())
+            "askInstall" -> start(result, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null)))
+            "install" -> later(result) { Updater.install(context, call.arguments as String) }
+            "sdk" -> result.success(Build.VERSION.SDK_INT)
+            "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
+            "done" -> {
+                result.success(null)
+                onDone?.invoke()
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun inbox(since: Long): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+            "${Telephony.Sms.DATE} > ?", arrayOf(since.toString()), "${Telephony.Sms.DATE} ASC, ${Telephony.Sms._ID} ASC",
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val sender = c.getString(0) ?: continue
+                // What people write to each other is not even handed to the app.
+                if (Queue.isPerson(sender)) continue
+                out.add(mapOf("sender" to sender, "body" to (c.getString(1) ?: continue), "date" to c.getLong(2)))
+            }
+        }
+        return out
+    }
+
+    companion object {
+        private const val SMS = 71
+        private const val NOTIFY = 72
+        private val io = Executors.newSingleThreadExecutor()
+
+        /** The app on the screen, if it runs. */
+        var ui: Native? = null
+    }
+}

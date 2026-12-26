@@ -235,5 +235,5 @@ String describeChange(String before, String after) {
   final added = [for (final k in fieldNames.keys) if (!has(before, k) && has(after, k)) fieldNames[k]!];
   final gone = [for (final k in fieldNames.keys) if (has(before, k) && !has(after, k)) fieldNames[k]!];
   if (added.isEmpty && gone.isEmpty) return 'The wording changed';
-  return [if (added.isNotEmpty) 'Now says the ${added.join(', ')}', if (gone.isNotEmpty) 'no longer says the ${gone.join(', ')}'].join('; ');
+  return [if (added.isNotEmpty) 'Now says the ${added.join(', ')}', if (gone.isNotEmpty) '${added.isEmpty ? 'No' : 'no'} longer says the ${gone.join(', ')}'].join('; ');
 }

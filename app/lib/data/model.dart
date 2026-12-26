@@ -1,0 +1,740 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/services.dart';
+import 'package:lemad_engine/lemad_engine.dart';
+
+import '../platform/native.dart';
+import 'pin.dart';
+import 'settings.dart';
+import 'store.dart';
+import 'store_memory.dart';
+
+/// A message and what was made of it.
+class Msg {
+  Msg({
+    required this.id,
+    required this.sender,
+    required this.body,
+    required this.date,
+    required this.status,
+    this.source = 'inbox',
+    this.bank,
+    this.reason,
+    this.parsed,
+    this.edits = const Edits(),
+    this.decided = false,
+  });
+
+  final String id, body, source;
+  String sender;
+  final DateTime date;
+  Status status;
+  String? bank, reason;
+  Parsed? parsed;
+  Edits edits;
+
+  /// The user said what it is. Reading it again does not change that.
+  bool decided;
+
+  bool get manual => source == 'manual';
+
+  Doc toJson() => {
+        'sender': sender,
+        'body': body,
+        'date': date.millisecondsSinceEpoch,
+        'source': source,
+        'status': status.name,
+        if (bank != null) 'bank': bank,
+        if (reason != null) 'reason': reason,
+        if (parsed != null) 'parsed': parsed!.toJson(),
+        if (!edits.isEmpty) 'edits': edits.toJson(),
+        if (decided) 'decided': true,
+      };
+
+  factory Msg.fromJson(String id, Doc j) => Msg(
+        id: id,
+        sender: j['sender'] as String,
+        body: j['body'] as String,
+        date: DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()),
+        source: j['source'] as String? ?? 'inbox',
+        status: Status.values.firstWhere((s) => s.name == j['status'], orElse: () => Status.review),
+        bank: j['bank'] as String?,
+        reason: j['reason'] as String?,
+        parsed: j['parsed'] == null ? null : Parsed.fromJson((j['parsed'] as Map).cast()),
+        edits: j['edits'] == null ? const Edits() : Edits.fromJson((j['edits'] as Map).cast()),
+        decided: j['decided'] as bool? ?? false,
+      );
+}
+
+class AccountMeta {
+  const AccountMeta({this.name, this.color, this.counted = true});
+  final String? name;
+  final int? color;
+
+  /// Whether its balance is part of the total.
+  final bool counted;
+
+  Doc toJson() => {if (name != null) 'name': name, if (color != null) 'color': color, 'counted': counted};
+  factory AccountMeta.fromJson(Doc j) => AccountMeta(name: j['name'] as String?, color: (j['color'] as num?)?.round(), counted: j['counted'] as bool? ?? true);
+}
+
+/// Something that happened to the extractors, to look back at.
+class Event {
+  const Event(this.date, this.kind, this.title, this.text, {this.extractor});
+  final DateTime date;
+  final String kind, title, text;
+  final String? extractor;
+  Doc toJson() => {'date': date.millisecondsSinceEpoch, 'kind': kind, 'title': title, 'text': text, if (extractor != null) 'extractor': extractor};
+  factory Event.fromJson(Doc j) => Event(DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()), j['kind'] as String, j['title'] as String, j['text'] as String, extractor: j['extractor'] as String?);
+}
+
+/// How far a scan is, and what it found.
+class Scan {
+  int done = 0, total = 0, transactions = 0, ignored = 0, review = 0, learned = 0;
+  final banks = <String, int>{};
+  bool finished = false;
+}
+
+const cashBank = Bank(id: 'cash', name: 'Cash', wallet: true, color: 0xff6b7a72);
+
+class AppModel extends ChangeNotifier {
+  AppModel(this._store, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  Store _store;
+  final DateTime Function() _clock;
+  DateTime get now => _clock();
+
+  Settings settings = Settings();
+  Engine engine = Engine();
+  Ledger ledger = Ledger.empty;
+  final messages = <String, Msg>{};
+  List<Category> categories = [...defaultCategories];
+  List<NameRule> rules = [];
+  Map<String, AccountMeta> accounts = {};
+  List<Event> events = [];
+  int packVersion = 0;
+  Scan? scan;
+  var _byPrint = <String, List<String>>{};
+  Future<void> _queue = Future.value();
+
+  /// What the device last allowed, as far as is known.
+  bool inboxAllowed = false;
+
+  // ---- loading
+
+  static Future<AppModel> open() async {
+    final m = AppModel(await Store.open());
+    await m.load();
+    return m;
+  }
+
+  Future<void> load() async {
+    final meta = await _store.all(C.meta);
+    settings = Settings(meta['settings']);
+    _wrong = (meta['lock']?['wrong'] as num? ?? 0).round();
+    lockedUntil = DateTime.fromMillisecondsSinceEpoch((meta['lock']?['until'] as num? ?? 0).round());
+    var pack = Pack.fromJson((jsonDecode(await rootBundle.loadString('assets/pack.json')) as Map).cast());
+    if (meta['pack'] case final Doc saved) {
+      try {
+        final p = Pack.fromJson(saved);
+        if (p.version > pack.version) pack = p;
+      } on Object {
+        // The one that came with the app does.
+      }
+    }
+    await _useEngine(pack);
+    final cats = (await _store.all(C.categories)).values.map(Category.fromJson).toList();
+    final known = {for (final c in cats) c.id: c};
+    categories = [for (final c in defaultCategories) known.remove(c.id) ?? c, ...known.values];
+    rules = (await _store.all(C.rules)).values.map(NameRule.fromJson).toList();
+    accounts = (await _store.all(C.accounts)).map((k, v) => MapEntry(k, AccountMeta.fromJson(v)));
+    events = (await _store.all(C.events)).values.map(Event.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
+    messages
+      ..clear()
+      ..addAll((await _store.all(C.messages)).map((k, v) => MapEntry(k, Msg.fromJson(k, v))));
+    _byPrint = {};
+    for (final m in messages.values) {
+      (_byPrint[fingerprint(m.sender, m.body)] ??= []).add(m.id);
+    }
+    // A new version of the pack, with the app or without, reads everything again.
+    final before = meta['packVersion']?['version'];
+    packVersion = pack.version;
+    if (before != packVersion) {
+      await _store.put(C.meta, {'packVersion': {'version': packVersion}});
+      if (before != null && messages.isNotEmpty) await _readAgain((_) => true);
+    }
+    inboxAllowed = await Native.instance.canReadSms();
+    _rebuild();
+  }
+
+  Future<void> _useEngine(Pack pack) async {
+    final saved = (await _store.all(C.extractors)).values.map(Extractor.fromJson).toList();
+    final off = {for (final e in saved) if (e.origin == Origin.pack && !e.enabled) e.key};
+    final own = saved.where((e) => e.origin != Origin.pack).toList();
+    final banks = {for (final b in pack.banks) b.id: b, for (final b in (await _store.all(C.banks)).values.map(Bank.fromJson)) b.id: b};
+    engine = Engine(
+      banks: [...banks.values, cashBank],
+      extractors: [
+        for (final e in pack.extractors) if (!own.any((o) => o.key == e.key)) off.contains(e.key) ? e.copyWith(enabled: false) : e,
+        ...own,
+      ],
+      clock: _clock,
+    );
+  }
+
+  void _rebuild() {
+    ledger = Ledger.build(
+      [
+        for (final m in messages.values)
+          if (m.status == Status.transaction && m.parsed != null && m.bank != null)
+            Entry(id: m.id, bank: m.bank!, date: m.date, parsed: m.parsed!, body: m.body, sender: m.sender, edits: m.edits),
+      ],
+      banks: {for (final b in engine.banks) if (b.enabled) b.id: b},
+      categorizer: Categorizer(categories, rules),
+    );
+    _reports.clear();
+    notifyListeners();
+  }
+
+  // ---- looking
+
+  final _reports = <Month, MonthReport>{};
+  MonthReport report(Month m) => _reports[m] ??= MonthReport(m, ledger.txns);
+  Month get thisMonth => Month.of(now, settings.calendar);
+  Month monthOf(DateTime d) => Month.of(d, settings.calendar);
+  Month get firstMonth => ledger.txns.isEmpty ? thisMonth : monthOf(ledger.txns.last.date);
+
+  List<Account> get openAccounts => ledger.accounts.where((a) => a.balance != null || a.txns.isNotEmpty).toList();
+  bool counted(Account a) => accounts[a.id]?.counted ?? true;
+  String nameOf(Account a) => accounts[a.id]?.name ?? a.label;
+  int colorOf(Account a) => accounts[a.id]?.color ?? a.bank.color;
+  int get total => openAccounts.where(counted).fold(0, (s, a) => s + (a.balance ?? 0));
+  List<Msg> get toReview => messages.values.where((m) => m.status == Status.review && !m.decided).toList()..sort((a, b) => b.date.compareTo(a.date));
+  Category category(String id) => categories.firstWhere((c) => c.id == id, orElse: () => categories.last);
+  Txn? txn(String id) => ledger.txns.where((t) => t.id == id).firstOrNull;
+
+  static String digits(int santim, {bool cents = true}) {
+    final n = santim.abs();
+    final whole = '${n ~/ 100}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    return cents ? '$whole.${'${n % 100}'.padLeft(2, '0')}' : '${(n / 100).round()}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+  }
+
+  /// "ETB 1,234.50", or dots if amounts are hidden.
+  String money(int santim, {bool sign = false, bool? cents, bool unit = true}) {
+    final u = unit ? '${settings.currency}\u00a0' : '';
+    final s = santim < 0 ? '−' : (sign && santim > 0 ? '+' : '');
+    if (settings.hideAmounts) return '$s$u••••';
+    return '$s$u${digits(santim, cents: cents ?? settings.cents)}';
+  }
+
+  /// "12.9K", for the axis of a chart.
+  String brief(int santim) {
+    if (settings.hideAmounts) return '••';
+    final n = santim.abs() / 100, s = santim < 0 ? '−' : '';
+    String cut(double v) => v >= 100 || v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+    if (n >= 999500) return '$s${cut(n / 1e6)}M';
+    if (n >= 10000) return '$s${cut(n / 1000)}K';
+    return '$s${n.round()}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+  }
+
+  // ---- taking messages in
+
+  /// One thing at a time: two scans at once would both take in the same message.
+  Future<T> _inTurn<T>(Future<T> Function() work) {
+    final r = _queue.then((_) => work());
+    _queue = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  bool _known(RawMessage m, String print) => (_byPrint[print] ?? const []).any((id) => messages[id]!.date.difference(m.date).abs() < const Duration(days: 1));
+
+  /// Takes in what is new among [raw]. [live] messages have just arrived, and are told about.
+  Future<List<Msg>> ingest(List<RawMessage> raw, {String source = 'inbox', bool live = false, bool show = false}) => _inTurn(() async {
+        final s = Scan()..total = raw.length;
+        if (show) {
+          scan = s;
+          notifyListeners();
+        }
+        final all = [...raw]..sort((a, b) => a.date.compareTo(b.date));
+        final fresh = <Msg>[];
+        final news = <Event>[];
+        final clock = Stopwatch()..start();
+        for (var r in all) {
+          s.done++;
+          if (r.sender.isEmpty) {
+            if (bankOfBody(r.body, engine.banks) case final b? when b.senders.isNotEmpty) r = RawMessage(sender: b.senders.first, body: r.body, date: r.date);
+          }
+          final print = fingerprint(r.sender, r.body);
+          if (r.body.trim().isEmpty || _known(r, print)) continue;
+          final o = engine.process(r);
+          // What people write is none of Lemad's business. Neither is what a stranger writes, unless it moves money.
+          if (o.status == Status.unknown && o.parsed == null && o.reason != 'no sender') {
+            s.ignored++;
+            continue;
+          }
+          final id = messages.containsKey(print) ? '$print-${r.date.millisecondsSinceEpoch}' : print;
+          final m = Msg(id: id, sender: r.sender, body: r.body, date: r.date, source: source, status: o.status, bank: o.bank?.id, reason: o.reason, parsed: o.parsed);
+          if (o.learned != null) s.learned++;
+          news.addAll(_eventsOf(o));
+          switch (o.status) {
+            case Status.transaction:
+              s.transactions++;
+              s.banks.update(o.bank!.label, (n) => n + 1, ifAbsent: () => 1);
+            case Status.review:
+              s.review++;
+            case Status.ignored || Status.unknown:
+              s.ignored++;
+          }
+          messages[id] = m;
+          (_byPrint[print] ??= []).add(id);
+          fresh.add(m);
+          if (clock.elapsedMilliseconds > 24) {
+            // Leaves the screen its frame.
+            if (show) notifyListeners();
+            await Future<void>.delayed(Duration.zero);
+            clock.reset();
+          }
+        }
+        final before = ledger;
+        if (fresh.isNotEmpty) {
+          await _store.put(C.messages, {for (final m in fresh) m.id: m.toJson()});
+          await _saveEngine();
+          await _addEvents(news);
+        }
+        s.finished = true;
+        _rebuild();
+        if (live) await _tell(fresh, news, before);
+        return fresh;
+      });
+
+  List<Event> _eventsOf(Outcome o) => [
+        if (o.newBank != null) Event(now, 'bank', 'Found ${o.newBank!.name}', 'Its messages are read from now on. You can turn it off under Manage.'),
+        if (o.learned != null)
+          Event(now, o.replaced == null ? 'new' : 'changed', o.replaced == null ? 'New kind of message from ${o.bank!.label}' : '${o.bank!.label} changed a message',
+              '${o.learned!.note == null ? '' : '${o.learned!.note}. '}An extractor for it was written, and it works.',
+              extractor: o.learned!.key),
+      ];
+
+  Future<void> _addEvents(List<Event> l) async {
+    if (l.isEmpty) return;
+    events = [...l.reversed, ...events];
+    await _store.put(C.events, {for (final (i, e) in l.indexed) '${e.date.microsecondsSinceEpoch}-$i': e.toJson()});
+  }
+
+  Future<void> _saveEngine() async {
+    final own = {for (final e in engine.extractors) if (e.origin != Origin.pack || !e.enabled) e.key: e.toJson()};
+    final old = (await _store.all(C.extractors)).keys.toSet();
+    await _store.put(C.extractors, own);
+    await _store.delete(C.extractors, old.difference(own.keys.toSet()));
+    await _store.put(C.banks, {for (final b in engine.banks) if (b.discovered) b.id: b.toJson()});
+  }
+
+  /// Messages that Android handed over as they came.
+  Future<void> takeArrived() async {
+    if (settings.demo) return;
+    final raw = await Native.instance.drain();
+    if (raw.isNotEmpty) await ingest(raw, live: true);
+  }
+
+  /// Looks through the inbox for what was missed, or through all of it the first time.
+  Future<void> catchUp({bool everything = false, bool show = false}) async {
+    if (settings.demo) return;
+    inboxAllowed = await Native.instance.canReadSms();
+    if (!inboxAllowed) return;
+    final last = (await _store.all(C.meta))['inbox']?['date'] as num?;
+    final since = everything || last == null ? DateTime.fromMillisecondsSinceEpoch(0) : DateTime.fromMillisecondsSinceEpoch(last.round()).subtract(const Duration(days: 2));
+    final start = now;
+    final raw = await Native.instance.readInbox(since);
+    await ingest(raw, show: show);
+    await _store.put(C.meta, {'inbox': {'date': start.millisecondsSinceEpoch}});
+  }
+
+  /// Text from elsewhere: pasted, shared, or a file.
+  Future<List<Msg>> importText(String text) => ingest(readMessages(text, banks: engine.banks, now: now), source: 'import', show: false);
+
+  Future<void> _readAgain(bool Function(Msg) which) async {
+    final docs = <String, Doc>{};
+    final clock = Stopwatch()..start();
+    final all = messages.values.where((m) => !m.manual && !m.decided && which(m)).toList()..sort((a, b) => a.date.compareTo(b.date));
+    for (final m in all) {
+      final o = engine.process(RawMessage(sender: m.sender, body: m.body, date: m.date));
+      m
+        ..status = o.status
+        ..bank = o.bank?.id
+        ..reason = o.reason
+        ..parsed = o.parsed;
+      docs[m.id] = m.toJson();
+      if (clock.elapsedMilliseconds > 24) {
+        await Future<void>.delayed(Duration.zero);
+        clock.reset();
+      }
+    }
+    await _store.put(C.messages, docs);
+    await _saveEngine();
+  }
+
+  /// Forgets the extractors that were learned, and reads every message again.
+  Future<void> relearn() => _inTurn(() async {
+        engine.extractors = engine.extractors.where((e) => e.origin != Origin.learned).toList();
+        await _readAgain((_) => true);
+        _rebuild();
+      });
+
+  // ---- telling
+
+  static int _id(String s) => s.hashCode & 0x3fffffff | 0x100;
+
+  (String, String) describeTxn(Txn t) {
+    final n = t.incoming ? money(t.p.amount, sign: true) : money(-t.p.amount);
+    return (
+      '$n · ${t.title}',
+      [
+        t.own ? 'Between your accounts' : t.category.name,
+        nameOf(t.account),
+        if (t.fees > 0 && t.p.kind != Kind.fee) 'fee ${money(t.fees)}',
+        if (t.p.balance != null) 'balance ${money(t.p.balance!)}',
+      ].join(' · '),
+    );
+  }
+
+  Future<void> _tell(List<Msg> fresh, List<Event> news, Ledger before) async {
+    final n = Native.instance;
+    final ids = {for (final m in fresh) m.id};
+    if (settings.notifyTransactions) {
+      for (final t in ledger.txns.where((t) => ids.contains(t.id))) {
+        final (title, body) = describeTxn(t);
+        await n.notify(id: _id(t.id), channel: 'transactions', title: title, body: body, payload: 'txn:${t.id}');
+      }
+    }
+    if (settings.notifyFormats) {
+      for (final e in news) {
+        await n.notify(id: _id(e.title), channel: 'extractors', title: e.title, body: e.text, payload: 'extractors');
+      }
+      for (final m in fresh.where((m) => m.status == Status.review)) {
+        await n.notify(id: _id(m.id), channel: 'extractors', title: 'A message from ${m.sender} needs a look', body: 'It may be a transaction, but Lemad is not sure.', payload: 'review');
+      }
+    }
+    if (settings.notifyBudgets) {
+      for (final (title, body) in budgetNews(before)) {
+        await n.notify(id: _id(title), channel: 'budgets', title: title, body: body, payload: 'budgets');
+      }
+    }
+  }
+
+  /// Budgets that passed 80% or 100% since [before].
+  List<(String, String)> budgetNews(Ledger before) {
+    final m = thisMonth;
+    final was = MonthReport(m, before.txns), i = report(m);
+    final out = <(String, String)>[];
+    void check(String name, int? budget, int a, int b) {
+      if (budget == null || budget <= 0) return;
+      for (final (share, text) in [(100, 'is used up'), (80, 'is almost used up')]) {
+        if (a * 100 < budget * share && b * 100 >= budget * share) {
+          out.add(('$name $text', '${money(b)} of ${money(budget)} spent in ${m.name}.'));
+          return;
+        }
+      }
+    }
+
+    Map<String, int> by(MonthReport r) => {for (final s in r.categories(Side.expense)) s.of.id: s.amount};
+    final x = by(was), y = by(i);
+    check('Your budget', settings.budget, was.totals.spent, i.totals.spent);
+    for (final c in categories) {
+      check('The budget for ${c.name}', c.budget, x[c.id] ?? 0, y[c.id] ?? 0);
+    }
+    return out;
+  }
+
+  /// The day in a title and a line.
+  (String, String) daySummary(DateTime day) {
+    final t = Totals();
+    final all = ledger.txns.where((x) => dayOf(x.date) == dayOf(day)).toList();
+    all.forEach(t.add);
+    if (all.isEmpty) return ('A quiet day', 'Nothing came in and nothing went out.');
+    final top = all.where((x) => x.spent > 0 && x.counts).fold<Txn?>(null, (a, b) => a == null || b.spent > a.spent ? b : a);
+    return (
+      'Today: ${money(t.spent)} out, ${money(t.earned)} in',
+      [
+        '${all.length} transaction${all.length == 1 ? '' : 's'}',
+        if (t.fees > 0) '${money(t.fees)} in fees',
+        if (top != null) 'most to ${top.title}, ${money(top.spent)}',
+      ].join(' · '),
+    );
+  }
+
+  Future<void> tellDay() async {
+    if (!settings.notifyDaily) return;
+    final (title, body) = daySummary(now);
+    await Native.instance.notify(id: 2, channel: 'daily', title: title, body: body, payload: 'day');
+  }
+
+  /// The alarm also looks for missed messages and updates, so it stays on without the summary.
+  Future<void> applySchedule() => Native.instance.schedule(on: settings.onboarded && (settings.notifyDaily || Native.android), minute: settings.dailyMinute);
+
+  // ---- changing
+
+  Future<void> save(void Function(Settings s) change) async {
+    final cal = settings.calendar;
+    change(settings);
+    if (cal != settings.calendar) _reports.clear();
+    notifyListeners();
+    await _store.put(C.meta, {'settings': settings.toJson()});
+  }
+
+  Future<void> _put(Msg m) async {
+    await _store.put(C.messages, {m.id: m.toJson()});
+    _rebuild();
+  }
+
+  Future<void> edit(String id, Edits e) async {
+    final m = messages[id];
+    if (m != null) await _put(m..edits = e);
+  }
+
+  /// Puts a transaction in a category, and with [always] everything with the same name.
+  Future<void> categorize(Txn t, String category, {bool always = false}) async {
+    final e = t.entry.edits;
+    if (always && t.party != null) {
+      await putRule(NameRule(t.party!, category));
+      await edit(t.id, Edits(note: e.note, excluded: e.excluded, own: e.own, party: e.party));
+    } else {
+      await edit(t.id, Edits(category: category, note: e.note, excluded: e.excluded, own: e.own, party: e.party));
+    }
+  }
+
+  Future<void> putRule(NameRule r) async {
+    rules = [...rules.where((x) => nameKey(x.name) != nameKey(r.name)), r];
+    await _store.put(C.rules, {nameKey(r.name): r.toJson()});
+    _rebuild();
+  }
+
+  Future<void> removeRule(NameRule r) async {
+    rules = rules.where((x) => x != r).toList();
+    await _store.delete(C.rules, [nameKey(r.name)]);
+    _rebuild();
+  }
+
+  Future<void> putCategory(Category c) async {
+    final i = categories.indexWhere((x) => x.id == c.id);
+    categories = [...categories];
+    i < 0 ? categories.add(c) : categories[i] = c;
+    await _store.put(C.categories, {c.id: c.toJson()});
+    _rebuild();
+  }
+
+  Future<void> removeCategory(Category c) async {
+    categories = categories.where((x) => x.id != c.id).toList();
+    await _store.delete(C.categories, [c.id]);
+    for (final r in rules.where((r) => r.category == c.id).toList()) {
+      await removeRule(r);
+    }
+    _rebuild();
+  }
+
+  Future<void> putAccount(String id, AccountMeta m) async {
+    accounts = {...accounts, id: m};
+    await _store.put(C.accounts, {id: m.toJson()});
+    notifyListeners();
+  }
+
+  Future<void> putBank(Bank b) => _inTurn(() async {
+        engine.putBank(b);
+        await _store.put(C.banks, {b.id: b.toJson()});
+        await _readAgain((m) => m.bank == b.id || m.status == Status.unknown || m.reason == 'bank off');
+        _rebuild();
+        // A new sender may have written before.
+        unawaited(catchUp(everything: true));
+      });
+
+  /// Someone looked at a message: [parsed] says what it is, and null that it is nothing.
+  Future<void> decide(Msg m, Parsed? parsed) => _put(m
+    ..decided = true
+    ..status = parsed == null ? Status.ignored : Status.transaction
+    ..reason = parsed == null ? 'dismissed' : null
+    ..parsed = parsed ?? m.parsed);
+
+  /// For a message that does not say which bank it is from.
+  Future<void> cameFrom(Msg m, Bank b) => _inTurn(() async {
+        m.sender = b.senders.first;
+        await _readAgain((x) => x.id == m.id);
+        _rebuild();
+      });
+
+  Future<void> undecide(Msg m) => _inTurn(() async {
+        m.decided = false;
+        await _readAgain((x) => x.id == m.id);
+        _rebuild();
+      });
+
+  Future<void> putExtractor(Extractor e, {String? instead}) => _inTurn(() async {
+        if (instead != null && instead != e.key) engine.remove(instead);
+        engine.put(e);
+        await _readAgain((m) => m.bank == e.bank);
+        await _saveEngine();
+        _rebuild();
+      });
+
+  Future<void> removeExtractor(Extractor e) => _inTurn(() async {
+        engine.remove(e.key);
+        await _readAgain((m) => m.bank == e.bank);
+        await _saveEngine();
+        _rebuild();
+      });
+
+  /// Which messages of its bank an extractor would read.
+  List<Msg> matches(Extractor e) => e.problem != null
+      ? const []
+      : messages.values.where((m) => m.bank == e.bank && !m.manual && e.match(normalize(m.body)) != null).toList();
+
+  Future<void> addCash({required Flow flow, required int amount, required String name, required String category, required DateTime date, String? note}) async {
+    final id = 'cash-${now.microsecondsSinceEpoch}';
+    final m = Msg(
+      id: id,
+      sender: 'Cash',
+      body: '',
+      date: date,
+      source: 'manual',
+      status: Status.transaction,
+      bank: 'cash',
+      decided: true,
+      parsed: Parsed(flow: flow, kind: flow == Flow.incoming ? Kind.transfer : Kind.purchase, amount: amount, party: name.isEmpty ? null : name),
+      edits: Edits(category: category, note: note),
+    );
+    messages[id] = m;
+    await _put(m);
+  }
+
+  Future<void> removeMessage(String id) async {
+    messages.remove(id);
+    for (final l in _byPrint.values) {
+      l.remove(id);
+    }
+    await _store.delete(C.messages, [id]);
+    _rebuild();
+  }
+
+  /// A pack from GitHub. True if it was newer.
+  Future<bool> usePack(Doc json) => _inTurn(() async {
+        final p = Pack.fromJson(json);
+        if (p.version <= packVersion || p.banks.isEmpty || p.extractors.isEmpty) return false;
+        await _store.put(C.meta, {'pack': json, 'packVersion': {'version': p.version}});
+        packVersion = p.version;
+        await _useEngine(p);
+        await _readAgain((_) => true);
+        await _addEvents([Event(now, 'pack', 'Extractors were updated', 'Version ${p.version} knows ${p.extractors.length} formats of ${p.banks.length} banks.')]);
+        _rebuild();
+        return true;
+      });
+
+  // ---- the lock
+
+  int _wrong = 0;
+  DateTime lockedUntil = DateTime(0);
+
+  Future<void> tried(bool ok) async {
+    _wrong = ok ? 0 : _wrong + 1;
+    lockedUntil = ok ? DateTime(0) : now.add(waitAfter(_wrong));
+    await _store.put(C.meta, {'lock': {'wrong': _wrong, 'until': lockedUntil.millisecondsSinceEpoch}});
+  }
+
+  // ---- keeping
+
+  Future<String> backup() async => jsonEncode({
+        'lemad': 1,
+        'date': now.toIso8601String(),
+        for (final c in C.every)
+          c: {
+            for (final e in (await _store.all(c)).entries)
+              // The PIN belongs to this device.
+              e.key: c == C.meta && e.key == 'settings' ? ({...e.value}..removeWhere((k, _) => const {'pin', 'salt', 'biometric'}.contains(k))) : e.value,
+          },
+      });
+
+  /// Replaces everything by a backup. Throws a [FormatException] if it is none, and then leaves everything as it was.
+  Future<void> restore(String text) => _inTurn(() async {
+        final Object? j;
+        try {
+          j = jsonDecode(text);
+        } on FormatException {
+          throw const FormatException('This file is no backup of Lemad.');
+        }
+        if (j is! Map || j['lemad'] is! num) throw const FormatException('This file is no backup of Lemad.');
+        if ((j['lemad'] as num) > 1) throw const FormatException('This backup is from a newer version of Lemad.');
+        final data = <String, Map<String, Doc>>{};
+        try {
+          for (final c in C.every) {
+            data[c] = {for (final e in ((j[c] ?? const <String, Object?>{}) as Map).entries) e.key as String: (e.value as Map).cast<String, Object?>()};
+          }
+          data[C.messages]!.forEach(Msg.fromJson);
+          data[C.extractors]!.values.forEach(Extractor.fromJson);
+          data[C.categories]!.values.forEach(Category.fromJson);
+        } on Object {
+          throw const FormatException('This backup is damaged.');
+        }
+        final pin = settings;
+        final s = Settings(data[C.meta]!['settings'])
+          ..pin = pin.pin
+          ..salt = pin.salt
+          ..biometric = pin.biometric
+          ..onboarded = true;
+        data[C.meta]!['settings'] = s.toJson();
+        for (final c in C.every) {
+          await _store.clear(c);
+          await _store.put(c, data[c]!);
+        }
+        await load();
+      });
+
+  String csv() {
+    String cell(Object? v) {
+      var s = '${v ?? ''}';
+      // A spreadsheet would run a cell that begins with one of these.
+      if (RegExp(r'^[=+@\t]|^-(?!\d)').hasMatch(s)) s = "'$s";
+      return RegExp('[",\n]').hasMatch(s) ? '"${s.replaceAll('"', '""')}"' : s;
+    }
+
+    String m(int n) => (n / 100).toStringAsFixed(2);
+    return [
+      'Date,Account,Direction,Kind,Name,Category,Amount,Service fee,VAT,Disaster levy,Balance,Reference,Counted,Note',
+      for (final t in ledger.txns)
+        [
+          t.date.toIso8601String().substring(0, 19).replaceFirst('T', ' '), nameOf(t.account), t.incoming ? 'in' : 'out', t.p.kind.name, t.title, t.category.name, //
+          m(t.p.amount), m(t.p.fee + t.hiddenFee), m(t.p.vat), m(t.p.levy), t.p.balance == null ? '' : m(t.p.balance!), t.p.ref, t.counts ? 'yes' : 'no', t.note,
+        ].map(cell).join(','),
+    ].join('\n');
+  }
+
+  Future<void> eraseAll() => _inTurn(() async {
+        for (final c in C.every) {
+          await _store.clear(c);
+        }
+        await load();
+      });
+
+  // ---- a look around
+
+  Future<void> startDemo() async {
+    final look = settings;
+    _real ??= _store;
+    _store = MemoryStore();
+    await load();
+    settings = Settings(look.toJson())
+      ..demo = true
+      ..onboarded = true
+      ..pin = null
+      ..budget = 3000000;
+    categories = [for (final c in categories) c.id == 'food' ? c.copyWith(budget: 400000) : c.id == 'transport' ? c.copyWith(budget: 250000) : c];
+    await ingest(sampleMessages(now), source: 'demo');
+  }
+
+  Store? _real;
+  Future<void> leaveDemo() async {
+    if (_real == null) return;
+    _store = _real!;
+    _real = null;
+    scan = null;
+    await load();
+  }
+}

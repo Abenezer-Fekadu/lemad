@@ -1,0 +1,44 @@
+name: lemad
+description: Reads bank messages and shows where the money goes. On the phone, and nowhere else.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.0
+  flutter: 3.50.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  lemad_engine:
+    path: ../packages/engine
+  crypto: ^3.0.6
+  cupertino_ui: ^1.1.0
+  file_picker: ^13.0.0
+  http: ^1.2.0
+  idb_shim: ^2.6.0
+  local_auth: ^3.0.0
+  path_provider: ^2.1.5
+  sqflite: ^2.4.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/pack.json
+    - assets/changes.json
+    - assets/fonts/HankenGrotesk-OFL.txt
+    - assets/fonts/BricolageGrotesque-OFL.txt
+  fonts:
+    - family: Hanken
+      fonts:
+        - asset: assets/fonts/HankenGrotesk.ttf
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque.ttf

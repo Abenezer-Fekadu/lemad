@@ -1,0 +1,17 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2026-12-26",
+    "changes": [
+      "Reads the messages of 33 Ethiopian banks and wallets, and tells you what each one says as it arrives",
+      "Writes its own extractors for formats it has not seen, and new versions when a bank changes one",
+      "All balances in one place, checked against every message",
+      "Fees, VAT and the disaster levy of each transaction, and what they add up to",
+      "Charts by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar",
+      "Your own categories, budgets, notes and cash",
+      "A lock with PIN, fingerprint or face",
+      "A summary each evening",
+      "New versions and new extractors by themselves"
+    ]
+  }
+]

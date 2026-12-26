@@ -1,0 +1,279 @@
+import 'package:material_ui/material_ui.dart' hide Flow;
+import 'package:lemad_engine/lemad_engine.dart';
+
+import 'activity.dart';
+import 'charts.dart';
+import 'home.dart';
+import 'icons.dart';
+import 'parts.dart';
+import 'theme.dart';
+
+class InsightsPage extends StatefulWidget {
+  const InsightsPage({super.key});
+  @override
+  State<InsightsPage> createState() => _InsightsPageState();
+}
+
+class _InsightsPageState extends State<InsightsPage> {
+  Month? _month;
+  Side _side = Side.expense;
+  String _long = 'bars', _habit = 'days';
+
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, h = context.hues;
+    var month = _month ?? m.thisMonth;
+    if (month.kind != m.settings.calendar) month = m.monthOf(month.start);
+    final r = m.report(month), before = m.report(month.plus(-1));
+    final far = r.daysSoFar(m.now);
+
+    Widget head = Padding(
+      padding: EdgeInsets.fromLTRB(0, MediaQuery.paddingOf(context).top + 8, 0, 4),
+      child: MonthBar(month: month, onMonth: (x) => setState(() => _month = x)),
+    );
+    if (m.ledger.txns.isEmpty) {
+      return Wide(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [head, const Empty(Icons.insights_rounded, 'Nothing to show yet', 'Your habits appear here once there are transactions.')]));
+    }
+
+    String change(int now, int was) {
+      if (was == 0) return '';
+      final p = ((now - was) / was * 100).round();
+      return p == 0 ? 'as in ${before.month.name}' : '${p > 0 ? '+' : '−'}${p.abs()}% on ${before.month.name}';
+    }
+
+    // Of the month before, only as many days as this one has had.
+    final cut = month.has(m.now) ? far : before.month.days;
+    int until(int Function(Totals) f) => before.byDay.take(cut).fold(0, (s, d) => s + f(d));
+    Widget tile(String name, int v, Color c, String note, {Filter? open}) => Expanded(
+          child: Panel(
+            padding: const EdgeInsets.all(14),
+            onTap: open == null ? null : () => openFiltered(context, open),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+                const SizedBox(width: 6),
+                Text(name, style: context.text.labelSmall),
+              ]),
+              const SizedBox(height: 5),
+              Amount(v, cents: false, style: context.text.titleLarge!.copyWith(fontFamily: 'Hanken')),
+              Text(note.isEmpty ? ' ' : note, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.labelSmall),
+            ]),
+          ),
+        );
+
+    final slices = r.categories(_side);
+    final parts = [for (final s in slices) Part(s.of.name, s.amount, h.palette[s.of.color], icon: iconOf(s.of.icon), id: s.of.id, count: s.count)];
+    final notes = describe(r, before, today: m.now, money: (v) => m.money(v, cents: false));
+    void openPart(Part p) => openFiltered(context, Filter(month: month, category: p.id));
+    final parties = r.parties(_side).take(8).toList();
+    final feeAccounts = r.feesByAccount();
+
+    return Wide(
+      child: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + MediaQuery.paddingOf(context).bottom), children: [
+        head,
+        Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
+          tile('In', r.totals.earned, h.inflow, change(r.totals.earned, until((d) => d.earned)), open: Filter(month: month, flow: Flow.incoming)),
+          tile('Out', r.totals.spent, h.outflow, change(r.totals.spent, until((d) => d.spent)), open: Filter(month: month, flow: Flow.outgoing)),
+        ]),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
+          tile('Fees', r.totals.fees, h.fees, r.totals.spent == 0 ? '' : '${(r.totals.fees / r.totals.spent * 100).toStringAsFixed(1)}% of what went out', open: Filter(month: month, feesOnly: true)),
+          tile(r.totals.net >= 0 ? 'Kept' : 'Overspent', r.totals.net.abs(), r.totals.net >= 0 ? h.good : h.bad, r.totals.earned == 0 ? '' : '${(r.totals.net.abs() / r.totals.earned * 100).round()}% of what came in'),
+        ]),
+        _DayPanel(r, before),
+        if (notes.isNotEmpty) ...[const Head('In words'), NoteList(notes)],
+
+        Head('By category', padding: const EdgeInsets.fromLTRB(4, 26, 4, 10), trailing: Pick(dense: true, value: _side, options: const {Side.expense: 'Out', Side.income: 'In'}, onPick: (v) => setState(() => _side = v))),
+        Panel(
+          child: parts.isEmpty
+              ? Text(_side == Side.expense ? 'Nothing went out.' : 'Nothing came in.', style: context.text.bodyMedium)
+              : Column(children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Pick(
+                      dense: true,
+                      value: m.settings.split,
+                      options: const {'donut': (Icons.donut_large_rounded, 'Ring'), 'tiles': (Icons.dashboard_rounded, 'Tiles'), 'list': (Icons.format_list_bulleted_rounded, 'List')},
+                      onPick: (v) => m.save((s) => s.split = v),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (m.settings.split == 'donut') ...[
+                    Donut(parts: partsOf(parts, h), money: (v) => m.money(v, unit: false, cents: false), label: _side == Side.expense ? 'Out' : 'In'),
+                    const SizedBox(height: 14),
+                    Ranking(parts: partsOf(parts, h), money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart),
+                  ] else if (m.settings.split == 'tiles')
+                    Tiles(parts: partsOf(parts, h, most: 9), money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart)
+                  else
+                    Ranking(parts: parts, money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart),
+                ]),
+        ),
+        if (parties.isNotEmpty) ...[
+          Head(_side == Side.expense ? 'Who got it' : 'Who it came from'),
+          Lines([
+            for (final p in parties)
+              Line(
+                title: p.of,
+                text: '${p.count} time${p.count == 1 ? '' : 's'}',
+                value: m.money(p.amount, unit: false, cents: false),
+                last: p == parties.last,
+                onTap: () => openFiltered(context, Filter(month: month, party: p.of)),
+              ),
+          ]),
+        ],
+
+        Head('Habits', trailing: Pick(dense: true, value: _habit, options: const {'days': 'Weekday', 'hours': 'Hour'}, onPick: (v) => setState(() => _habit = v))),
+        Panel(
+          child: _habit == 'days'
+              ? Plot(
+                  kind: PlotKind.bars,
+                  height: 170,
+                  labels: const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                  series: [Serie('Spent', h.outflow, [for (final d in r.byWeekday) d.spent / 100])],
+                  format: (v) => m.money((v * 100).round(), unit: false),
+                  brief: (v) => m.brief((v * 100).round()),
+                )
+              : Plot(
+                  kind: PlotKind.bars,
+                  height: 170,
+                  every: 4,
+                  labels: [for (var i = 0; i < 24; i++) '$i'.padLeft(2, '0')],
+                  names: [for (var i = 0; i < 24; i++) '${'$i'.padLeft(2, '0')}:00 to ${'${i + 1}'.padLeft(2, '0')}:00'],
+                  series: [Serie('Spent', h.outflow, [for (final d in r.byHour) d.spent / 100])],
+                  format: (v) => m.money((v * 100).round(), unit: false),
+                  brief: (v) => m.brief((v * 100).round()),
+                ),
+        ),
+
+        const Head('What the banks took'),
+        Panel(
+          child: r.totals.fees == 0
+              ? Text('No fees in ${month.name}.', style: context.text.bodyMedium)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Ranking(
+                    total: r.totals.fees,
+                    money: (v) => m.money(v, unit: false),
+                    parts: [
+                      Part('Service fees', r.service, h.fees),
+                      if (r.vat > 0) Part('VAT', r.vat, h.palette[6]),
+                      if (r.levy > 0) Part('Disaster levy', r.levy, h.palette[3]),
+                    ],
+                  ),
+                  if (feeAccounts.length > 1) ...[
+                    const Divider(height: 26),
+                    for (final a in feeAccounts)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(children: [
+                          BankBadge(a.of.bank, size: 28, color: m.colorOf(a.of)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(m.nameOf(a.of), style: context.text.bodyMedium)),
+                          Text('${a.count}×  ', style: context.text.bodySmall),
+                          Text(m.money(a.amount, unit: false), style: context.text.titleSmall!.tabular),
+                        ]),
+                      ),
+                  ],
+                ]),
+        ),
+
+        Head('Twelve months', trailing: Pick(dense: true, value: _long, options: const {'bars': (Icons.bar_chart_rounded, 'Bars'), 'lines': (Icons.show_chart_rounded, 'Lines'), 'fees': (Icons.percent_rounded, 'Fees')}, onPick: (v) => setState(() => _long = v))),
+        Panel(
+          child: () {
+            final all = [for (var i = -11; i <= 0; i++) m.report(m.thisMonth.plus(i))];
+            return Plot(
+              kind: _long == 'lines' ? PlotKind.lines : PlotKind.bars,
+              labels: [for (final x in all) x.month.name.substring(0, 1)],
+              names: [for (final x in all) x.month.label],
+              series: _long == 'fees'
+                  ? [Serie('Fees', h.fees, [for (final x in all) x.totals.fees / 100])]
+                  : [Serie('In', h.inflow, [for (final x in all) x.totals.earned / 100]), Serie('Out', h.outflow, [for (final x in all) x.totals.spent / 100])],
+              format: (v) => m.money((v * 100).round(), unit: false, cents: false),
+              brief: (v) => m.brief((v * 100).round()),
+              onOpen: (i) => setState(() => _month = all[i].month),
+            );
+          }(),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DayPanel extends StatelessWidget {
+  const _DayPanel(this.r, this.before);
+  final MonthReport r, before;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, h = context.hues, d = daysOf(m, r);
+    final kind = m.settings.chart;
+    List<double?> add(List<double?> l) {
+      var s = 0.0;
+      return [for (final v in l) v == null ? null : s += v];
+    }
+
+    void open(int i) => openDay(context, DateTime(r.month.start.year, r.month.start.month, r.month.start.day + i));
+    String full(double v) => m.money((v * 100).round(), unit: false);
+    String brief(double v) => m.brief((v * 100).round());
+    final old = add([for (final x in before.byDay) x.spent / 100]);
+    return Column(children: [
+      Head(
+        switch (kind) { 'lines' => 'Adding up', 'area' => 'Spending against ${before.month.name}', 'map' => 'Spending by day', _ => 'Day by day' },
+        trailing: Pick(
+          dense: true,
+          value: kind,
+          options: const {
+            'bars': (Icons.bar_chart_rounded, 'Bars'),
+            'lines': (Icons.show_chart_rounded, 'Lines'),
+            'area': (Icons.area_chart_rounded, 'Against the month before'),
+            'map': (Icons.calendar_view_month_rounded, 'Calendar'),
+          },
+          onPick: (v) => m.save((s) => s.chart = v),
+        ),
+      ),
+      Panel(
+        child: AnimatedSwitcher(
+          duration: context.ms(250),
+          child: KeyedSubtree(
+            key: ValueKey(kind),
+            child: switch (kind) {
+              'map' => DayMap(
+                  start: r.month.start,
+                  values: [for (final (i, x) in r.byDay.indexed) i < r.daysSoFar(m.now) ? x.spent : null],
+                  numbers: d.labels,
+                  color: h.outflow,
+                  format: (v) => m.money(v),
+                  onDay: open),
+              'lines' => Plot(
+                  kind: PlotKind.lines,
+                  labels: d.labels,
+                  names: d.names,
+                  series: [Serie('In', h.inflow, add(d.earned)), Serie('Out', h.outflow, add(d.spent))],
+                  format: full,
+                  brief: brief,
+                  onOpen: open),
+              'area' => Plot(
+                  kind: PlotKind.area,
+                  labels: d.labels,
+                  names: d.names,
+                  series: [
+                    Serie(r.month.name, h.outflow, add(d.spent)),
+                    Serie(before.month.name, h.soft, [for (var i = 0; i < r.month.days; i++) i < old.length ? old[i] : old.last], dashed: true),
+                  ],
+                  format: full,
+                  brief: brief,
+                  onOpen: open),
+              _ => Plot(
+                  kind: PlotKind.bars,
+                  labels: d.labels,
+                  names: d.names,
+                  series: [Serie('In', h.inflow, d.earned), Serie('Out', h.outflow, d.spent, below: true)],
+                  format: full,
+                  brief: brief,
+                  onOpen: open),
+            },
+          ),
+        ),
+      ),
+    ]);
+  }
+}

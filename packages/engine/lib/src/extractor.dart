@@ -41,6 +41,9 @@ class Extractor {
 
   String get key => '$bank/$id@$version';
 
+  /// The same for all versions, and what a transaction remembers.
+  String get path => '$bank/$id';
+
   static const fields = ['amount', 'balance', 'fee', 'vat', 'levy', 'total', 'party', 'partyAccount', 'account', 'ref'];
   static const _money = {'amount', 'balance', 'fee', 'vat', 'levy', 'total'};
   static final _field = RegExp(r'\{(\*|[a-zA-Z]+)\}');

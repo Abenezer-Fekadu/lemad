@@ -1,4 +1,4 @@
-name: santim_engine
+name: lemad_engine
 description: Reads bank and mobile money messages into transactions. Pure Dart, so it runs on every platform.
 publish_to: none
 version: 1.0.0

@@ -72,13 +72,18 @@ DateTime? readDate(String text) {
   final iso = RegExp(r'\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})').firstMatch(text);
   final own = RegExp(r'(?<!\d)(\d{1,2})[-/](\d{1,2})[-/](\d{4}|\d{2})(?!\d{3})').firstMatch(text);
   final named = RegExp(r'\b(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{4}|\d{2})\b').firstMatch(text);
+  final american = RegExp(r'\b([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})\b').firstMatch(text);
   if (iso != null) {
     (y, m, d, end) = (int.parse(iso[1]!), int.parse(iso[2]!), int.parse(iso[3]!), iso.end);
   } else if (own != null) {
     (y, m, d, end) = (int.parse(own[3]!), int.parse(own[2]!), int.parse(own[1]!), own.end);
+  } else if (american != null && _months.contains(american[1]!.toLowerCase())) {
+    (y, m, d, end) = (int.parse(american[3]!), _months.indexOf(american[1]!.toLowerCase()) + 1, int.parse(american[2]!), american.end);
   } else if (named != null && _months.contains(named[2]!.toLowerCase())) {
     (y, m, d, end) = (int.parse(named[3]!), _months.indexOf(named[2]!.toLowerCase()) + 1, int.parse(named[1]!), named.end);
   }
+  // The day cannot be the month, so it was written the American way.
+  if (m != null && d != null && m > 12 && d <= 12) (m, d) = (d, m);
   if (y == null || m! < 1 || m > 12 || d! < 1 || d > 31) return null;
   if (y < 100) y += 2000;
   final c = RegExp(r'^\W{0,3}(?:at\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?', caseSensitive: false).firstMatch(text.substring(end));

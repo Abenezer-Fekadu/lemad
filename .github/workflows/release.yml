@@ -1,0 +1,160 @@
+name: Release
+
+# A new version in app/pubspec.yaml makes a release: a signed APK for Android and an IPA for iPhones.
+# Every push also updates the web app.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.LEMAD_KEYSTORE_BASE64 != '' && secrets.LEMAD_KEYSTORE_PASSWORD != '' }}
+        run: |
+          full=$(sed -n 's/^version: *//p' app/pubspec.yaml)
+          version=${full%%+*}
+          release=true
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release=false
+          elif [ "$HAS_KEY" != true ]; then
+            release=false
+            echo "::warning::There is no signing key yet, so version $version was not released. Add the secrets LEMAD_KEYSTORE_BASE64 and LEMAD_KEYSTORE_PASSWORD, and run this again."
+          fi
+          { echo "version=$version"; echo "build=${full##*+}"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - run: cd packages/engine && dart pub get && dart test
+      - run: cd app && flutter pub get && flutter test
+
+  android:
+    needs: [plan, test]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Build
+        working-directory: app
+        env:
+          LEMAD_KEYSTORE: ${{ runner.temp }}/lemad.jks
+          LEMAD_KEYSTORE_BASE64: ${{ secrets.LEMAD_KEYSTORE_BASE64 }}
+          LEMAD_KEYSTORE_PASSWORD: ${{ secrets.LEMAD_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$LEMAD_KEYSTORE_BASE64" | base64 -d > "$LEMAD_KEYSTORE"
+          flutter build apk --release --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
+          cp build/app/outputs/flutter-apk/app-release.apk lemad-${{ needs.plan.outputs.version }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: app/lemad-*.apk
+          if-no-files-found: error
+
+  # Not signed: AltStore and SideStore sign it with the Apple account of whoever installs it.
+  ios:
+    needs: [plan, test]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Build
+        working-directory: app
+        run: |
+          flutter build ios --release --no-codesign --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry lemad-${{ needs.plan.outputs.version }}.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: app/lemad-*.ipa
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, android, ios]
+    if: ${{ !cancelled() && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          python3 tool/notes.py "$VERSION" > notes.md
+          gh release create "v$VERSION" files/* --title "Lemad $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+
+  web:
+    needs: [plan, test, publish]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Build
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flutter build web --release --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/" --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
+          # The list that AltStore and SideStore look at for new versions.
+          python3 ../tool/altstore.py "$GITHUB_REPOSITORY" > build/web/altstore.json
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4

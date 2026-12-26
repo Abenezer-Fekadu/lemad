@@ -1,0 +1,219 @@
+import 'package:material_ui/material_ui.dart' hide Flow;
+import 'package:lemad_engine/lemad_engine.dart';
+
+import '../data/model.dart';
+import 'manage/categories.dart';
+import 'parts.dart';
+import 'theme.dart';
+import 'txns.dart';
+
+/// What to show of all transactions.
+class Filter {
+  const Filter({this.text = '', this.account, this.flow, this.category, this.month, this.day, this.feesOnly = false, this.party});
+  final String text;
+  final String? account, category, party;
+  final Flow? flow;
+  final Month? month;
+  final DateTime? day;
+  final bool feesOnly;
+
+  Filter copyWith({String? text, Object? account = _s, Object? flow = _s, Object? category = _s, Object? month = _s, Object? day = _s, bool? feesOnly, Object? party = _s}) => Filter(
+        text: text ?? this.text,
+        account: account == _s ? this.account : account as String?,
+        flow: flow == _s ? this.flow : flow as Flow?,
+        category: category == _s ? this.category : category as String?,
+        month: month == _s ? this.month : month as Month?,
+        day: day == _s ? this.day : day as DateTime?,
+        party: party == _s ? this.party : party as String?,
+        feesOnly: feesOnly ?? this.feesOnly,
+      );
+  static const _s = Object();
+
+  bool get any => account != null || flow != null || category != null || month != null || day != null || feesOnly || party != null;
+
+  List<Txn> of(List<Txn> all) {
+    // Every word has to be somewhere. Amounts may be typed with commas.
+    final words = text.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => RegExp(r'^[\d,]+(\.\d+)?$').hasMatch(w) ? w.replaceAll(',', '') : w).toList();
+    final who = party == null ? null : nameKey(party);
+    return [
+      for (final t in all)
+        if ((account == null || t.account.id == account) &&
+            (flow == null || t.p.flow == flow) &&
+            (category == null || t.category.id == category || (t.spentOn.id == category && t.spent > 0)) &&
+            (month == null || month!.has(t.date)) &&
+            (day == null || dayOf(t.date) == day) &&
+            (!feesOnly || t.fees > 0) &&
+            (who == null || nameKey(t.title) == who) &&
+            words.every(t.haystack.contains))
+          t,
+    ];
+  }
+}
+
+Future<void> openFiltered(BuildContext context, Filter f) => context.go(Scaffold(appBar: AppBar(title: const Text('Transactions')), body: ActivityPage(start: f)));
+Future<void> openDay(BuildContext context, DateTime d) => openFiltered(context, Filter(day: dayOf(d)));
+
+class ActivityPage extends StatefulWidget {
+  const ActivityPage({super.key, this.start = const Filter(), this.root = false});
+  final Filter start;
+  final bool root;
+  @override
+  State<ActivityPage> createState() => _ActivityPageState();
+}
+
+class _ActivityPageState extends State<ActivityPage> {
+  late Filter _f = widget.start;
+  final _search = TextEditingController();
+  Ledger? _of;
+  Filter? _with;
+  List<Txn> _found = const [];
+  List<Object> _rows = const [];
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _set(Filter f) => setState(() => _f = f);
+
+  void _read(AppModel m) {
+    if (_of == m.ledger && _with == _f) return;
+    _of = m.ledger;
+    _with = _f;
+    _found = _f.of(m.ledger.txns);
+    final rows = <Object>[];
+    DateTime? day;
+    for (final t in _found) {
+      final d = dayOf(t.date);
+      if (d != day) {
+        rows.add((d, Totals()));
+        day = d;
+      }
+      (rows.lastWhere((r) => r is (DateTime, Totals)) as (DateTime, Totals)).$2.add(t);
+      rows.add(t);
+    }
+    _rows = rows;
+  }
+
+  Future<void> _account(AppModel m) async {
+    final a = await context.sheet<String>(Builder(
+      builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Account', style: c.text.headlineSmall),
+        const SizedBox(height: 8),
+        Line(title: 'All accounts', icon: Icons.all_inclusive_rounded, onTap: () => Navigator.pop(c, ''), go: false),
+        for (final a in m.openAccounts)
+          Line(leading: BankBadge(a.bank, size: 36, color: m.colorOf(a)), title: m.nameOf(a), value: '${a.txns.length}', onTap: () => Navigator.pop(c, a.id), last: a == m.openAccounts.last, go: false),
+      ]),
+    ));
+    if (a != null) _set(_f.copyWith(account: a.isEmpty ? null : a));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, h = context.hues;
+    _read(m);
+    final sums = Totals();
+    _found.forEach(sums.add);
+    final account = _f.account == null ? null : m.ledger.accounts.where((a) => a.id == _f.account).firstOrNull;
+    return Wide(
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, widget.root ? MediaQuery.paddingOf(context).top + 14 : 4, 16, 0),
+            sliver: SliverList.list(children: [
+              if (widget.root) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text('Activity', style: context.text.headlineMedium)),
+              TextField(
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                onChanged: (v) => _set(_f.copyWith(text: v)),
+                decoration: InputDecoration(
+                  hintText: 'Name, amount, note or reference',
+                  prefixIcon: Icon(Icons.search_rounded, color: h.soft),
+                  suffixIcon: _f.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _search.clear();
+                            _set(_f.copyWith(text: ''));
+                          }),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(spacing: 8, children: [
+                  if (_f.any) Pill('Clear', icon: Icons.close_rounded, on: false, onTap: () => _set(Filter(text: _f.text))),
+                  if (_f.day != null) Pill(dayName(m, _f.day!), on: true, onTap: () => _set(_f.copyWith(day: null))),
+                  if (_f.party != null) Pill(_f.party!, on: true, onTap: () => _set(_f.copyWith(party: null))),
+                  Pill(account == null ? 'Account' : m.nameOf(account), on: account != null, menu: true, onTap: () => _account(m)),
+                  Pill(_f.month?.label ?? 'Month', on: _f.month != null, menu: true, onTap: () async {
+                    if (_f.month != null) return _set(_f.copyWith(month: null));
+                    final x = await pickMonth(context, null);
+                    if (x != null) _set(_f.copyWith(month: x, day: null));
+                  }),
+                  Pill('In', on: _f.flow == Flow.incoming, onTap: () => _set(_f.copyWith(flow: _f.flow == Flow.incoming ? null : Flow.incoming))),
+                  Pill('Out', on: _f.flow == Flow.outgoing, onTap: () => _set(_f.copyWith(flow: _f.flow == Flow.outgoing ? null : Flow.outgoing))),
+                  Pill(_f.category == null ? 'Category' : m.category(_f.category!).name, on: _f.category != null, menu: true, onTap: () async {
+                    if (_f.category != null) return _set(_f.copyWith(category: null));
+                    final c = await pickCategory(context, null);
+                    if (c != null) _set(_f.copyWith(category: c.id));
+                  }),
+                  Pill('With fees', on: _f.feesOnly, onTap: () => _set(_f.copyWith(feesOnly: !_f.feesOnly))),
+                ]),
+              ),
+              if (_found.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                  child: Text(
+                    '${_found.length} transaction${_found.length == 1 ? '' : 's'}  ·  ${m.money(sums.earned, unit: false, cents: false)} in  ·  ${m.money(sums.spent, unit: false, cents: false)} out  ·  ${m.money(sums.fees, unit: false, cents: false)} fees',
+                    style: context.text.bodySmall!.tabular,
+                  ),
+                ),
+            ]),
+          ),
+          if (_found.isEmpty)
+            SliverToBoxAdapter(
+              child: _f.any || _f.text.isNotEmpty
+                  ? Empty(Icons.search_off_rounded, 'Nothing found', 'Try fewer words or another filter.', action: 'Clear all', onAction: () {
+                      _search.clear();
+                      _set(const Filter());
+                    })
+                  : const Empty(Icons.receipt_long_rounded, 'No transactions yet', 'They appear here as soon as your bank sends a message.'),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 28 + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverList.builder(
+                itemCount: _rows.length,
+                itemBuilder: (context, i) {
+                  final r = _rows[i];
+                  if (r is (DateTime, Totals)) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                      child: Row(children: [
+                        Expanded(child: Text(dayName(m, r.$1), style: context.text.titleSmall)),
+                        Text([if (r.$2.earned > 0) '+${m.money(r.$2.earned, unit: false, cents: false)}', if (r.$2.spent > 0) m.money(-r.$2.spent, unit: false, cents: false)].join('   '),
+                            style: context.text.bodySmall!.tabular),
+                      ]),
+                    );
+                  }
+                  final first = i == 0 || _rows[i - 1] is! Txn, last = i == _rows.length - 1 || _rows[i + 1] is! Txn;
+                  return Material(
+                    color: h.surface,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 20 : 0), bottom: Radius.circular(last ? 20 : 0)),
+                    clipBehavior: Clip.antiAlias,
+                    child: TxnTile(r as Txn, last: last),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

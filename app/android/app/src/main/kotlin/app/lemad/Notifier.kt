@@ -1,0 +1,59 @@
+package app.lemad
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+
+object Notifier {
+    const val PAYLOAD = "payload"
+    private val channels = mapOf(
+        "transactions" to Triple("Transactions", "Each transaction as it happens", NotificationManager.IMPORTANCE_DEFAULT),
+        "daily" to Triple("Daily summary", "What came in and went out today", NotificationManager.IMPORTANCE_DEFAULT),
+        "budgets" to Triple("Budgets", "When a budget is nearly used up", NotificationManager.IMPORTANCE_DEFAULT),
+        "extractors" to Triple("Message formats", "When a bank changes its messages, or one needs a look", NotificationManager.IMPORTANCE_LOW),
+        "updates" to Triple("Updates", "New versions of Lemad", NotificationManager.IMPORTANCE_LOW),
+    )
+
+    private fun channel(context: Context, id: String): String {
+        val (name, about, importance) = channels[id] ?: return channel(context, "transactions")
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(id, name, importance).apply { description = about },
+            )
+        }
+        return id
+    }
+
+    fun show(context: Context, a: Map<*, *>) {
+        val id = (a["id"] as Number).toInt()
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .putExtra(PAYLOAD, a["payload"] as String?).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val text = a["body"] as String
+        val b = NotificationCompat.Builder(context, channel(context, a["channel"] as String))
+            .setSmallIcon(R.drawable.ic_note)
+            .setColor(0xff0e5a43.toInt())
+            .setContentTitle(a["title"] as String)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            // On a locked screen it says that something happened, and not how much.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        if (a["channel"] == "transactions") b.setGroup("transactions")
+        try {
+            NotificationManagerCompat.from(context).notify(id, b.build())
+        } catch (e: SecurityException) {
+            // Notifications are not allowed. The app shows the same.
+        }
+    }
+
+    fun cancel(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
+
+    fun working(context: Context): Notification =
+        NotificationCompat.Builder(context, channel(context, "extractors")).setSmallIcon(R.drawable.ic_note).setContentTitle("Reading a new message").setSilent(true).build()
+}

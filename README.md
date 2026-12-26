@@ -1,0 +1,98 @@
+# Lemad
+
+Your bank already tells you where your money goes, one message at a time. Lemad reads those messages and makes one picture of them: the balance of every account, what comes in, what goes out, and every fee. It works on your device, and nothing leaves it.
+
+<p><img src="docs/home.png" width="24%" alt="Home: balance of all accounts, and the month in and out"> <img src="docs/insights.png" width="24%" alt="Insights: a month by day and by category"> <img src="docs/teach.png" width="24%" alt="Teaching a message by tapping its words"> <img src="docs/dark.png" width="24%" alt="The calendar of spending, in the dark look"></p>
+
+## What it does
+
+- **Reads messages as they arrive** (Android) and tells you what it read: amount, name, fee, balance, category.
+- **Knows 33 Ethiopian banks and wallets**, and learns the others by itself.
+- **Writes its own extractors.** When a bank changes its wording, Lemad notices that the old pattern no longer says everything, and writes a new version of it. You can look at each one, edit it, or make one by tapping words in a message.
+- **Checks itself.** Each amount and fee is held against the balance before and after it.
+- **All your accounts** together and apart. Transfers between them count as neither income nor spending.
+- **Fees**: service fee, VAT and disaster levy of each transaction, by month and by account.
+- **Charts** by month, day, weekday, hour and category, each in several forms, in the Gregorian or the Ethiopian calendar.
+- **Your own way**: categories, budgets, notes, cash, colours, and what is on the home page.
+- **A lock** with PIN, fingerprint or face, a **summary each evening**, search, backups, and export to a spreadsheet.
+- **Updates itself** from the releases here.
+
+## Install
+
+### Android
+
+1. Download the APK from the [newest release](../../releases/latest) and open it. Android asks once whether your browser may install apps.
+2. Android 13 and newer keep apps from outside the Play Store from reading messages until you say so. If you are not asked for the permission, go to Settings, Apps, Lemad, tap the three dots at the top right and choose **Allow restricted settings**. Then allow SMS under Permissions. Lemad shows these steps too.
+
+After that it finds new versions by itself. Android 12 and newer install them without asking, once Lemad has updated itself for the first time.
+
+### iPhone
+
+Lemad is not on the App Store, and Apple lets no app read messages. Both have a way around.
+
+**The app**, one of two ways:
+
+- **On the home screen.** Open `https://abenezer-fekadu.github.io/lemad/` in Safari, tap Share and choose Add to Home Screen. It opens like an app, works without a connection, and is always the newest version. This needs nothing else.
+- **As a real app**, with notifications and Face ID. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) and add the source `https://abenezer-fekadu.github.io/lemad/altstore.json`. They sign the app with your own Apple account, and renew it every seven days.
+
+**The messages**: the Shortcuts app of the iPhone may see them. An automation passes on each message that contains "ETB", or collects them in a file that you open now and then. The steps are in the app under Manage, *Messages by themselves*, or on the web under Your data, *From an iPhone*. Older messages can be pasted.
+
+### Web
+
+The same page works in any browser, on any computer. Paste messages, open a backup from the phone, or a file from SMS Backup & Restore.
+
+## Privacy
+
+There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors.
+
+The PIN keeps others out of the app. The data on the device is protected by the device itself, and backups are not encrypted, so keep them somewhere safe.
+
+## How it is made
+
+| | |
+|---|---|
+| `packages/engine` | Reads messages, writes extractors, keeps the ledger. Plain Dart, no Flutter. |
+| `app` | The app, in Flutter, for Android, iOS and the web. |
+| `app/assets/pack.json` | The banks and extractors that Lemad comes with. |
+
+An extractor is a message with fields where things change:
+
+```
+You have transferred ETB {amount} to {party} on {*} from your account {account}. Your service charge is ETB {fee} and VAT(15%) ETB {vat}. Your current balance is ETB {balance}.
+```
+
+The fields are `amount`, `balance`, `fee`, `vat`, `levy`, `total`, `party`, `partyAccount`, `account` and `ref`, and `{*}` stands for anything.
+
+### A new format for everyone
+
+1. Add the message to `packages/engine/test/formats.dart`, with what should be read. Replace every name and number.
+2. In `packages/engine`, run `dart run tool/pack.dart`. It writes the extractor into the pack and raises its version.
+3. Run `dart test`, and push to `main`.
+
+Every phone takes the new pack within a day, without a new version of the app.
+
+### Build
+
+```sh
+cd app
+flutter run                 # on a phone or an emulator
+flutter build web --release
+flutter test
+```
+
+### Release
+
+Raise `version` in `app/pubspec.yaml` (both parts: `1.1.0+2`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, publishes them, and updates the web app.
+
+It needs two secrets, under Settings, Secrets and variables, Actions:
+
+| Secret | |
+|---|---|
+| `LEMAD_KEYSTORE_BASE64` | The signing key, as `base64 -w0 lemad.jks` gives it |
+| `LEMAD_KEYSTORE_PASSWORD` | Its password |
+
+Keep the key. Android only updates an app with one that is signed by the same key.
+
+## Licence
+
+MIT. The typefaces [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) are under the SIL Open Font License.

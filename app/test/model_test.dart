@@ -1,0 +1,174 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lemad/data/model.dart';
+import 'package:lemad/data/pin.dart';
+import 'package:lemad/data/store_memory.dart';
+import 'package:lemad/platform/updates.dart';
+import 'package:lemad_engine/lemad_engine.dart';
+
+final now = DateTime(2026, 12, 26, 20);
+
+Future<AppModel> fresh([MemoryStore? store]) async {
+  final m = AppModel(store ?? MemoryStore(), clock: () => now);
+  await m.load();
+  return m;
+}
+
+RawMessage cbe(String body, [DateTime? d]) => RawMessage(sender: 'CBE', body: body, date: d ?? now);
+const credit = 'Dear Sara your Account 1*****4821 has been Credited with ETB 5,000.00 from Hana Bekele, on 26/12/2026 at 10:00:00 with Ref No FT26360ABCDE Your Current Balance is ETB 7,250.00. Thank you for Banking with CBE!';
+const debit = 'Dear Sara, You have transfered ETB 1,000.00 to Abel Tesfaye on 26/12/2026 at 12:00:00 from your account 1*****4821. Your account has been debited with a S.charge of ETB 10.00 and 15% VAT of ETB 1.50, with a total of ETB 1,011.50. Your Current Balance is ETB 6,238.50.';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('takes in messages once, however often they are seen', () async {
+    final m = await fresh();
+    expect(await m.ingest([cbe(credit), cbe(debit)]), hasLength(2));
+    expect(await m.ingest([cbe(credit), cbe(debit, now.add(const Duration(minutes: 3)))]), isEmpty);
+    expect(m.total, 623850);
+    final t = m.ledger.txns.firstWhere((t) => !t.incoming);
+    expect((t.p.amount, t.fees, t.verified), (100000, 1150, true));
+  });
+
+  test('keeps nothing that people write', () async {
+    final m = await fresh();
+    await m.ingest([
+      RawMessage(sender: '+251911000000', body: 'I sent you ETB 500, did it arrive?', date: now),
+      RawMessage(sender: 'Mum', body: 'Call me', date: now),
+    ]);
+    expect(m.messages, isEmpty);
+  });
+
+  test('everything is there after a restart', () async {
+    final store = MemoryStore();
+    final a = await fresh(store);
+    await a.ingest([cbe(credit), cbe(debit)]);
+    final t = a.ledger.txns.firstWhere((t) => !t.incoming);
+    await a.edit(t.id, const Edits(note: 'For the roof'));
+    await a.putRule(const NameRule('Abel Tesfaye', 'home'));
+    await a.addCash(flow: Flow.outgoing, amount: 5000, name: 'Coffee', category: 'food', date: now);
+    final b = await fresh(store);
+    expect(b.messages, hasLength(3));
+    final u = b.txn(t.id)!;
+    expect((u.note, u.category.id), ('For the roof', 'home'));
+    expect(b.ledger.txns.where((t) => t.account.bank.id == 'cash'), hasLength(1));
+  });
+
+  test('a backup brings everything back, but not the PIN', () async {
+    final a = await fresh();
+    await a.ingest([cbe(credit), cbe(debit)]);
+    await a.save((s) => s
+      ..salt = newSalt()
+      ..pin = 'secret'
+      ..budget = 100000);
+    final file = await a.backup();
+    expect(file, isNot(contains('secret')));
+    final b = await fresh();
+    await b.restore(file);
+    expect((b.total, b.settings.budget, b.settings.locked), (a.total, 100000, false));
+  });
+
+  test('a damaged backup changes nothing', () async {
+    final m = await fresh();
+    await m.ingest([cbe(credit)]);
+    for (final bad in ['nonsense', '{}', '{"lemad":2}', '{"lemad":1,"messages":{"x":{"sender":1}}}', '{"lemad":1,"messages":[]}']) {
+      await expectLater(m.restore(bad), throwsFormatException, reason: bad);
+    }
+    expect(m.messages, hasLength(1));
+  });
+
+  test('a message that changed gets a new extractor, and says so', () async {
+    final m = await fresh();
+    await m.ingest([cbe(debit)]);
+    final before = m.engine.extractors.length;
+    await m.ingest([cbe(debit.replaceFirst('1,000.00 to', '2,000.00 to').replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '2,012.00'))]);
+    expect(m.engine.extractors.length, before + 1);
+    expect(m.events.first.kind, 'changed');
+    expect(m.ledger.txns.where((t) => t.p.levy == 50), hasLength(1));
+    // And it is still there next time.
+    await m.relearn();
+    expect(m.engine.extractors.length, before + 1);
+  });
+
+  test('what the user decides stays decided', () async {
+    final m = await fresh();
+    await m.ingest([cbe(credit)]);
+    await m.decide(m.messages.values.single, null);
+    expect(m.ledger.txns, isEmpty);
+    await m.relearn();
+    expect(m.ledger.txns, isEmpty);
+    await m.undecide(m.messages.values.single);
+    expect(m.ledger.txns, hasLength(1));
+  });
+
+  test('newer extractors are used and older ones are not', () async {
+    final m = await fresh();
+    expect(await m.usePack({'schema': 1, 'version': 0, 'banks': [], 'extractors': []}), isFalse);
+    final pack = {
+      'schema': 1,
+      'version': m.packVersion + 1,
+      'banks': [const Bank(id: 'cbe', name: 'CBE', senders: ['CBE']).toJson()],
+      'extractors': [Extractor(id: 'x', bank: 'cbe', format: 'Paid {amount} birr{*}', flow: Flow.outgoing).toJson()],
+    };
+    expect(await m.usePack(pack), isTrue);
+    expect(m.engine.extractors, hasLength(1));
+  });
+
+  test('budgets are told once, when they are passed', () async {
+    final m = await fresh();
+    await m.save((s) => s.budget = 120000);
+    final before = m.ledger;
+    await m.ingest([cbe(debit)]);
+    expect(m.budgetNews(before).single.$1, 'Your budget is almost used up');
+    expect(m.budgetNews(m.ledger), isEmpty);
+  });
+
+  test('the table is safe to open', () async {
+    final m = await fresh();
+    await m.addCash(flow: Flow.outgoing, amount: 100, name: '=HYPERLINK("x"),"y"', category: 'food', date: now);
+    expect(m.csv(), contains('"\'=HYPERLINK(""x""),""y"""'));
+    expect(m.csv().split('\n'), hasLength(2));
+  });
+
+  test('money', () async {
+    final m = await fresh();
+    expect(m.money(-123456789, sign: true, unit: false), '−1,234,567.89');
+    expect(m.money(5, unit: false), '0.05');
+    expect((m.brief(1290000), m.brief(150000000), m.brief(50000)), ('12.9K', '1.5M', '500'));
+    m.settings.hideAmounts = true;
+    expect(m.money(500), isNot(contains('5')));
+  });
+
+  test('the day in a line', () async {
+    final m = await fresh();
+    await m.ingest([cbe(credit), cbe(debit)]);
+    final (a, b) = m.daySummary(now);
+    expect(a, 'Today: ETB\u00a01,011.50 out, ETB\u00a05,000.00 in');
+    expect(b, contains('11.50 in fees'));
+  });
+
+  test('PINs', () {
+    final s = newSalt();
+    expect(hashPin('1234', s), hashPin('1234', s));
+    expect(hashPin('1234', s), isNot(hashPin('1235', s)));
+    expect(hashPin('1234', s), isNot(hashPin('1234', newSalt())));
+    // A known answer of PBKDF2-HMAC-SHA256.
+    expect(base64Decode(hashPin('password', base64Encode(utf8.encode('salt')), rounds: 1)).map((b) => b.toRadixString(16).padLeft(2, '0')).join(), '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b');
+    expect((waitAfter(4), waitAfter(5), waitAfter(6), waitAfter(100)), (Duration.zero, const Duration(seconds: 30), const Duration(minutes: 1), const Duration(hours: 1)));
+  });
+
+  test('versions', () {
+    expect(compareVersions('v1.10.0', '1.9.9'), greaterThan(0));
+    expect(compareVersions('1.0.0', '1.0.0+4'), 0);
+    final r = Updates.readRelease({
+      'tag_name': 'v1.2.0',
+      'body': 'New',
+      'assets': [
+        {'name': 'lemad.ipa', 'browser_download_url': 'https://x/i', 'size': 1},
+        {'name': 'lemad.apk', 'browser_download_url': 'https://x/a', 'size': 9, 'digest': 'sha256:ab'},
+      ],
+    });
+    expect((r.version, '${r.apk}', r.size, r.sha256), ('1.2.0', 'https://x/a', 9, 'ab'));
+  });
+}

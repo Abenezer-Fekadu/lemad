@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="See where your money goes, from the messages of your bank. Everything stays on your device.">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1311" media="(prefers-color-scheme: dark)">
+  <!-- Makes "Add to Home Screen" on an iPhone an app of its own. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Lemad">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Lemad</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #f3f5f1; }
+    #wait { position: fixed; inset: 0; display: grid; place-items: center; }
+    #wait img { width: 84px; border-radius: 24px; animation: breathe 1.6s ease-in-out infinite alternate; }
+    @keyframes breathe { from { opacity: .55 } to { opacity: 1 } }
+    @media (prefers-color-scheme: dark) { html, body { background: #0d1311; } }
+    @media (prefers-reduced-motion: reduce) { #wait img { animation: none } }
+  </style>
+</head>
+<body>
+  <div id="wait"><img src="icons/Icon-192.png" alt="Lemad is starting"></div>
+  <script>
+    addEventListener('flutter-first-frame', () => document.getElementById('wait')?.remove());
+    // Works without a connection once it has been open.
+    if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+    // Asks the browser not to clear what is kept here.
+    navigator.storage?.persist?.();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
