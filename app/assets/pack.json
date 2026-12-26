@@ -1,0 +1,817 @@
+{
+  "schema": 1,
+  "version": 1,
+  "banks": [
+    {
+      "id": "cbe",
+      "name": "Commercial Bank of Ethiopia",
+      "short": "CBE",
+      "senders": [
+        "CBE",
+        "CBE Bank",
+        "CBENoor"
+      ],
+      "aliases": [
+        "commercial bank of ethiopia",
+        "cbe"
+      ],
+      "color": "8a2a8c"
+    },
+    {
+      "id": "telebirr",
+      "name": "telebirr",
+      "senders": [
+        "127",
+        "telebirr"
+      ],
+      "aliases": [
+        "telebirr",
+        "tele-birr"
+      ],
+      "wallet": true,
+      "color": "0a8fdc"
+    },
+    {
+      "id": "boa",
+      "name": "Bank of Abyssinia",
+      "short": "Abyssinia",
+      "senders": [
+        "BOA",
+        "Abyssinia",
+        "Bank of Abyssinia",
+        "BoABank"
+      ],
+      "aliases": [
+        "abyssinia",
+        "boa"
+      ],
+      "color": "e8a200"
+    },
+    {
+      "id": "awash",
+      "name": "Awash Bank",
+      "short": "Awash",
+      "senders": [
+        "Awash",
+        "Awash Bank",
+        "AwashBank"
+      ],
+      "aliases": [
+        "awash"
+      ],
+      "color": "e0662c"
+    },
+    {
+      "id": "dashen",
+      "name": "Dashen Bank",
+      "short": "Dashen",
+      "senders": [
+        "Dashen",
+        "Dashen Bank",
+        "DashenBank",
+        "Amole"
+      ],
+      "aliases": [
+        "dashen",
+        "amole"
+      ],
+      "color": "1d4f9e"
+    },
+    {
+      "id": "cbebirr",
+      "name": "CBE Birr",
+      "senders": [
+        "CBEBirr",
+        "CBE Birr",
+        "CBE-Birr"
+      ],
+      "aliases": [
+        "cbe birr",
+        "cbebirr"
+      ],
+      "wallet": true,
+      "color": "b0308e"
+    },
+    {
+      "id": "mpesa",
+      "name": "M-PESA",
+      "senders": [
+        "M-PESA",
+        "MPESA",
+        "MPESA-ET"
+      ],
+      "aliases": [
+        "m-pesa",
+        "mpesa",
+        "safaricom"
+      ],
+      "wallet": true,
+      "color": "2f9e44"
+    },
+    {
+      "id": "zemen",
+      "name": "Zemen Bank",
+      "short": "Zemen",
+      "senders": [
+        "Zemen",
+        "Zemen Bank",
+        "ZemenBank"
+      ],
+      "aliases": [
+        "zemen"
+      ],
+      "color": "c62f3a"
+    },
+    {
+      "id": "wegagen",
+      "name": "Wegagen Bank",
+      "short": "Wegagen",
+      "senders": [
+        "Wegagen",
+        "Wegagen Bank",
+        "WegagenBank"
+      ],
+      "aliases": [
+        "wegagen"
+      ],
+      "color": "e58a1f"
+    },
+    {
+      "id": "hibret",
+      "name": "Hibret Bank",
+      "short": "Hibret",
+      "senders": [
+        "Hibret",
+        "Hibret Bank",
+        "HibretBank",
+        "United Bank"
+      ],
+      "aliases": [
+        "hibret",
+        "united bank"
+      ],
+      "color": "1f6fb2"
+    },
+    {
+      "id": "nib",
+      "name": "Nib International Bank",
+      "short": "Nib",
+      "senders": [
+        "NIB",
+        "Nib Bank",
+        "NIBBank"
+      ],
+      "aliases": [
+        "nib international",
+        "nib bank"
+      ],
+      "color": "9a5b1e"
+    },
+    {
+      "id": "bunna",
+      "name": "Bunna Bank",
+      "short": "Bunna",
+      "senders": [
+        "Bunna",
+        "Bunna Bank",
+        "BunnaBank"
+      ],
+      "aliases": [
+        "bunna",
+        "buna bank"
+      ],
+      "color": "7a4a2b"
+    },
+    {
+      "id": "coop",
+      "name": "Cooperative Bank of Oromia",
+      "short": "Coopbank",
+      "senders": [
+        "Coopbank",
+        "COOP",
+        "CoopBankOromia"
+      ],
+      "aliases": [
+        "cooperative bank of oromia",
+        "coopbank"
+      ],
+      "color": "16a0c4"
+    },
+    {
+      "id": "oromia",
+      "name": "Oromia Bank",
+      "short": "Oromia",
+      "senders": [
+        "Oromia Bank",
+        "OromiaBank",
+        "OIB"
+      ],
+      "aliases": [
+        "oromia bank",
+        "oromia international"
+      ],
+      "color": "d0392f"
+    },
+    {
+      "id": "berhan",
+      "name": "Berhan Bank",
+      "short": "Berhan",
+      "senders": [
+        "Berhan",
+        "Berhan Bank",
+        "BerhanBank"
+      ],
+      "aliases": [
+        "berhan"
+      ],
+      "color": "d9a514"
+    },
+    {
+      "id": "abay",
+      "name": "Abay Bank",
+      "short": "Abay",
+      "senders": [
+        "Abay",
+        "Abay Bank",
+        "AbayBank"
+      ],
+      "aliases": [
+        "abay bank"
+      ],
+      "color": "2a62ad"
+    },
+    {
+      "id": "enat",
+      "name": "Enat Bank",
+      "short": "Enat",
+      "senders": [
+        "Enat",
+        "Enat Bank",
+        "EnatBank"
+      ],
+      "aliases": [
+        "enat bank"
+      ],
+      "color": "b5336f"
+    },
+    {
+      "id": "lion",
+      "name": "Lion International Bank",
+      "short": "Lion",
+      "senders": [
+        "Lion Bank",
+        "LionBank",
+        "Anbesa Bank"
+      ],
+      "aliases": [
+        "lion international",
+        "anbesa bank"
+      ],
+      "color": "c98b16"
+    },
+    {
+      "id": "addis",
+      "name": "Addis International Bank",
+      "short": "Addis Bank",
+      "senders": [
+        "Addis Bank",
+        "AddisBank",
+        "AdIB"
+      ],
+      "aliases": [
+        "addis international"
+      ],
+      "color": "2e8b6f"
+    },
+    {
+      "id": "global",
+      "name": "Global Bank Ethiopia",
+      "short": "Global",
+      "senders": [
+        "Global Bank",
+        "GlobalBank",
+        "DGB"
+      ],
+      "aliases": [
+        "global bank",
+        "debub global"
+      ],
+      "color": "3b7dbd"
+    },
+    {
+      "id": "amhara",
+      "name": "Amhara Bank",
+      "short": "Amhara",
+      "senders": [
+        "Amhara Bank",
+        "AmharaBank"
+      ],
+      "aliases": [
+        "amhara bank"
+      ],
+      "color": "cf4b26"
+    },
+    {
+      "id": "tsedey",
+      "name": "Tsedey Bank",
+      "short": "Tsedey",
+      "senders": [
+        "Tsedey",
+        "Tsedey Bank",
+        "TsedeyBank"
+      ],
+      "aliases": [
+        "tsedey"
+      ],
+      "color": "3f8f3b"
+    },
+    {
+      "id": "siinqee",
+      "name": "Siinqee Bank",
+      "short": "Siinqee",
+      "senders": [
+        "Siinqee",
+        "Siinqee Bank",
+        "SiinqeeBank"
+      ],
+      "aliases": [
+        "siinqee"
+      ],
+      "color": "5c8f22"
+    },
+    {
+      "id": "tsehay",
+      "name": "Tsehay Bank",
+      "short": "Tsehay",
+      "senders": [
+        "Tsehay",
+        "Tsehay Bank",
+        "TsehayBank"
+      ],
+      "aliases": [
+        "tsehay bank"
+      ],
+      "color": "e39a1b"
+    },
+    {
+      "id": "ahadu",
+      "name": "Ahadu Bank",
+      "short": "Ahadu",
+      "senders": [
+        "Ahadu",
+        "Ahadu Bank",
+        "AhaduBank"
+      ],
+      "aliases": [
+        "ahadu"
+      ],
+      "color": "8c3bb0"
+    },
+    {
+      "id": "hijra",
+      "name": "Hijra Bank",
+      "short": "Hijra",
+      "senders": [
+        "Hijra",
+        "Hijra Bank",
+        "HijraBank"
+      ],
+      "aliases": [
+        "hijra"
+      ],
+      "color": "1d8f6a"
+    },
+    {
+      "id": "zamzam",
+      "name": "ZamZam Bank",
+      "short": "ZamZam",
+      "senders": [
+        "ZamZam",
+        "ZamZam Bank",
+        "ZamzamBank"
+      ],
+      "aliases": [
+        "zamzam"
+      ],
+      "color": "247a5c"
+    },
+    {
+      "id": "shabelle",
+      "name": "Shabelle Bank",
+      "short": "Shabelle",
+      "senders": [
+        "Shabelle",
+        "Shabelle Bank",
+        "ShabelleBank"
+      ],
+      "aliases": [
+        "shabelle"
+      ],
+      "color": "2f6db5"
+    },
+    {
+      "id": "gadaa",
+      "name": "Gadaa Bank",
+      "short": "Gadaa",
+      "senders": [
+        "Gadaa",
+        "Gadaa Bank",
+        "GadaaBank"
+      ],
+      "aliases": [
+        "gadaa"
+      ],
+      "color": "b3472b"
+    },
+    {
+      "id": "goh",
+      "name": "Goh Betoch Bank",
+      "short": "Goh Betoch",
+      "senders": [
+        "Goh Betoch",
+        "GohBetoch",
+        "Goh Bank"
+      ],
+      "aliases": [
+        "goh betoch"
+      ],
+      "color": "c2572a"
+    },
+    {
+      "id": "siket",
+      "name": "Siket Bank",
+      "short": "Siket",
+      "senders": [
+        "Siket",
+        "Siket Bank",
+        "SiketBank"
+      ],
+      "aliases": [
+        "siket"
+      ],
+      "color": "2876c9"
+    },
+    {
+      "id": "ebirr",
+      "name": "E-Birr",
+      "short": "E-Birr",
+      "senders": [
+        "Ebirr",
+        "E-Birr",
+        "Kaafi-Ebirr",
+        "Kaafi"
+      ],
+      "aliases": [
+        "ebirr",
+        "e-birr"
+      ],
+      "wallet": true,
+      "color": "1aa38c"
+    },
+    {
+      "id": "hellocash",
+      "name": "HelloCash",
+      "senders": [
+        "HelloCash",
+        "Hello Cash"
+      ],
+      "aliases": [
+        "hellocash",
+        "hello cash"
+      ],
+      "wallet": true,
+      "color": "e2572b"
+    }
+  ],
+  "extractors": [
+    {
+      "id": "transfer-in-2",
+      "bank": "awash",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your Account {account} has been Credited with ETB {amount} on {*} by {party} . Your balance now is ETB {balance}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "awash",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}ETB {amount} has been credited to your account from {party} on : {*} with Txn ID: {ref} . Your available balance is now ETB {balance}"
+    },
+    {
+      "id": "transfer-out-2",
+      "bank": "awash",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}Telebirr Transfer of {amount} ETB to {party} - {partyAccount} from {account}/BANK, Reason- {*}, Charge {fee} VAT: {vat} {*}F {levy} ETB. Your Balance is ETB {balance} . Receipt Link: https://awashpay.awashbank.com:8225/-{ref}"
+    },
+    {
+      "id": "transfer-out-3",
+      "bank": "awash",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have transferred to other bank ETB {amount} To {partyAccount} ({party}) In {*} with charge of {fee} VAT: {vat} {*}F {levy} ETB. Your available Balance is ETB {balance}. Receipt Link: https://awashpay.awashbank.com:8225/-{ref}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "awash",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have sent ETB {amount} To ({partyAccount}) - {party} by Transaction ID: {ref} charge- {fee} VAT- {vat} {*}F {levy} ETB Date {*} . Your Available Balance is {balance}"
+    },
+    {
+      "id": "fee-out",
+      "bank": "boa",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your account {account} was debited with ETB {amount} for {party}, including {*} VAT and {*} Disaster Fund. Available balance: ETB {balance}. Receipt: https://cs.bankofabyssinia.com/slip/?trx={ref}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "boa",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your account {account} was credited with ETB {amount} by {party}. Available Balance: ETB {balance}. Receipt: https://cs.bankofabyssinia.com/slip/?trx={ref}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "boa",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your account {account} was debited with ETB {amount}. Available Balance: ETB {balance}. Receipt: https://cs.bankofabyssinia.com/slip/?trx={ref}"
+    },
+    {
+      "id": "loan-in",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your loan of ETB {amount} has been disbursed to your account {account}. Disaster Response Fee({*}) of ETB {levy} from total Loan Amount ETB {*}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-in-2",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your Account {account} has been credited with ETB {amount}. Your Current Balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-in-3",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your Account {account} has been credited by {party} (SIC) with ETB {amount}. Your Current Balance is ETB {balance}. Thank you for Banking with CBE! for Reciept https://apps.cbe.com.et:100/BranchReceipt/{ref}"
+    },
+    {
+      "id": "transfer-in-4",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}You have received ETB {amount} from account {partyAccount} ({party}) to your account {account}. Your current balance is ETB {balance}. Thanks for Banking with CBE. https://mbreciept.cbe.com.et/{ref}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your Account {account} has been Credited with ETB {amount} from {party}, on {*} with Ref No {ref} Your Current Balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-out-2",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have transfered ETB {amount} to {party} on {*} from your account {account}. Your account has been debited with a S.charge of ETB {fee} and {*} VAT of ETB {vat}, with a total of ETB {total}. Your Current Balance is ETB {balance}. Thank you for Banking with CBE! https://apps.cbe.com.et:100/?id={ref}"
+    },
+    {
+      "id": "transfer-out-3",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have successfully transferred ETB {amount} from account {account} to account {partyAccount} ({party}). Service charge of ETB {fee} and VAT({*}) of ETB {vat} and Disaster Recovery({*}) of {levy} with total of ETB {total}. Your current balance is ETB {balance}. Thanks for Banking with CBE. https://mbreciept.cbe.com.et/{ref}"
+    },
+    {
+      "id": "transfer-out-5",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}A debit transaction of ETB {amount}. has occurred on your account {account}. Service charge of ETB {fee} and VAT({*}) of ETB {vat} and Disaster Recovery({*}) of {levy} with total of ETB {total} .Your current balance is ETB {balance}. Thanks for Banking with CBE. https://mbreciept.cbe.com.et/{ref}"
+    },
+    {
+      "id": "transfer-out-6",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your Account {account} has been debited with ETB {amount} including Service charge {fee} and VAT({*}) {vat}. Your Current Balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-out-7",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your Account {account} has been debited with ETB {amount}. Service charge of ETB {fee} and VAT({*}) of ETB {vat} and Disaster Fund ({*}) of ETB {levy} with a total of ETB {total}. Your Current Balance is ETB {balance}. Thank you for Banking with CBE! https://apps.cbe.com.et:100/?id={ref}"
+    },
+    {
+      "id": "transfer-out-8",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your Account {account} has been debited with ETB {amount}. Your Current Balance is ETB {balance} Thank you for Banking with CBE! https://apps.cbe.com.et:100/?id={ref}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have transfered ETB {amount} to {party} on {*} from your account {account}. Your account has been debited with a S.charge of ETB {fee} and VAT({*}) of ETB {vat} and Disaster Fund ({*}) of ETB {levy}, with a total of ETB {total}. Your Current Balance is ETB {balance}. Thank you for Banking with CBE! https://apps.cbe.com.et:100/?id={ref}"
+    },
+    {
+      "id": "withdrawal-out",
+      "bank": "cbe",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}an ATM withdrawal of ETB {amount} was made from your account {account}. If you authorized this transaction, no further action is required. If not, please contact the bank immediately. Service charge of ETB {fee} and VAT({*}) of ETB {vat} and Disaster Recovery({*}) of {levy} with total of ETB {total} .Your current balance is ETB {balance}. Thanks for Banking with CBE. https://mbreciept.cbe.com.et/{ref}"
+    },
+    {
+      "id": "payment-out",
+      "bank": "cbebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}you paid {amount}Br. to {partyAccount} - {party} on {*},Txn ID {ref}.Your CBE Birr account balance is {balance}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "cbebirr",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}you received {amount}Br. from {partyAccount} - {party} on {*},Txn ID {ref}.Your CBE Birr account balance is {balance}"
+    },
+    {
+      "id": "withdrawal-out",
+      "bank": "cbebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}you have withdrawn {amount}Br. from {party} on {*},Txn ID {ref}. You have paid {levy}Br. for {*} Disaster Risk Response Fund & {*} Tax and Services Charge {fee}Br.. Your CBE Birr account balance is {balance}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "dashen",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}your account '{account}' is credited with ETB {amount} from {party} on {*}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-out-2",
+      "bank": "dashen",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}ETB {amount} has been debited from your account {account} and credited to {party} account {partyAccount} on {*}. A service fee of ETB {fee} and VAT of ETB {vat} have been applied Your current balance is ETB {balance}. Thank you for using the Dashen Super App! https://receipt.dashensuperapp.com/receipt/{ref}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "dashen",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your account '{account}' is debited with ETB {amount} on {*}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "payment-out",
+      "bank": "mpesa",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}you have paid {amount} Birr to {partyAccount} - {party} on {*}. Transaction number {ref}. Transaction Fee {fee} Birr. Your M-PESA balance is {balance}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "mpesa",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}you have received {amount} Birr from {party}-{partyAccount} on {*}. Transaction number {ref}. Your current M-PESA balance is {balance}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "mpesa",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}you have sent {amount} Birr to {party} on {*}. Transaction number {ref}. Transaction Fee {fee} Birr. Your new M-PESA balance is {balance}"
+    },
+    {
+      "id": "airtime-out-2",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have recharged ETB {amount} airtime for {*} on {*}. Your transaction number is {ref}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "airtime-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have paid ETB {amount} for package {party} purchase made for {*} on {*}. Your transaction number is {ref}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "deposit-in",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}Your telebirr account {account} has been credited with ETB {amount} on {*} via telebirr agent {*}. Your transaction number is {ref}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "payment-out-2",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have paid ETB {amount} to {party} with Payment number {*} on {*}. The service fee is ETB {fee} and {*} VAT on the service fee is ETB {vat}. Your transaction number is {ref} Your current telebirr balance is ETB {balance}"
+    },
+    {
+      "id": "payment-out-3",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have paid for Parking Payment ETB {amount} to {partyAccount} - {party}; with Payment reference number {*} on {*}. The service fee is ETB {fee} and {*} VAT on the service fee is ETB {vat}. Your transaction number is {ref}"
+    },
+    {
+      "id": "payment-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have paid ETB {amount} to {party}({partyAccount}) on {*}. Your transaction number is {ref}. The service fee is ETB {fee}. Your current E-Money Account balance is ETB {balance}"
+    },
+    {
+      "id": "purchase-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have paid ETB {amount} for goods purchased from {partyAccount} - {party} on {*}. Your transaction number is {ref}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "savings-in",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}You have successfully Withdraw ETB {amount} from your saving account on {*}. Your transaction number is {ref}. Your current saving balance is ETB {*} and Your current e-money account balance is ETB {balance}"
+    },
+    {
+      "id": "savings-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have successfully deposited ETB {amount} to your Saving Account on {*}. Your telebirr transaction number is {ref}. Your current Saving balance is ETB {*} and Your current telebirr Account balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-in-2",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}You have received ETB {amount} by transaction number {ref} on {*} from {party} to your telebirr Account {account} - {*}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-in",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "incoming",
+      "format": "{*}You have received ETB {amount} from {party}({partyAccount}) on {*}. Your transaction number is {ref}. Your current E-Money Account balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-out-2",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have transferred ETB {amount} successfully from your telebirr account {account} to {party} account number {partyAccount} on {*}. Your telebirr transaction number is {ref} and your bank transaction number is {*}. The service fee is ETB {fee} and {*} VAT on the service fee is ETB {vat}. Your current balance is ETB {balance}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}You have transferred ETB {amount} to {party} ({partyAccount}) on {*}. Your transaction number is {ref}. The service fee is ETB {fee} and {*} VAT on the service fee is ETB {vat}. Your current E-Money Account balance is ETB {balance}"
+    },
+    {
+      "id": "withdrawal-out",
+      "bank": "telebirr",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}Your telebirr account {account} has been debited with ETB {amount} on {*} at {party}. Your transaction number is {ref}. The service fee is ETB {fee} and {*} VAT on the service fee is ETB {vat}. Your current Account balance is ETB {balance}"
+    },
+    {
+      "id": "withdrawal-out",
+      "bank": "wegagen",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}A Withdrawal of ETB {amount} has been made from your account number {account} on {*}. Service charge of {fee} and VAT({*}) of {vat} with a total of {total} Your current balance is ETB {balance}. Thank you for choosing Wegagen Bank. For more information, contact our customer support toll free number {*}. https://transinfo.wegagenbanksc.com.et:8183/?id={ref}"
+    },
+    {
+      "id": "purchase-out",
+      "bank": "zemen",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}Your account ({account}) has been debited with Birr {amount} for a POS purchase transaction at {party} on {*}. Your transaction reference number is {ref}. Your available balance is Birr {balance}"
+    },
+    {
+      "id": "transfer-out",
+      "bank": "zemen",
+      "version": 1,
+      "flow": "outgoing",
+      "format": "{*}your account {account} has been debited with ETB {amount} to {party} ({partyAccount}), {*} with reference {ref} on {*}. Your Current Balance is ETB {balance}"
+    }
+  ]
+}

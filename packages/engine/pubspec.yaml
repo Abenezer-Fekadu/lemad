@@ -1,0 +1,8 @@
+name: santim_engine
+description: Reads bank and mobile money messages into transactions. Pure Dart, so it runs on every platform.
+publish_to: none
+version: 1.0.0
+environment:
+  sdk: ^3.8.0
+dev_dependencies:
+  test: ^1.25.0
