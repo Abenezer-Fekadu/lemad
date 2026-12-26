@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/model.dart';
@@ -8,10 +9,13 @@ import '../data/settings.dart';
 import '../platform/native.dart';
 import '../platform/updates.dart';
 import 'activity.dart';
+import 'bar.dart';
+import 'fees.dart';
 import 'home.dart';
 import 'insights.dart';
 import 'lock.dart';
 import 'manage/about.dart';
+import 'manage/appearance.dart';
 import 'manage/categories.dart';
 import 'manage/extractors.dart';
 import 'manage/manage.dart';
@@ -34,11 +38,14 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
   final _shell = GlobalKey<_ShellState>();
   AppModel get _m => widget.model;
   DateTime _looked = DateTime(0);
+  bool _began = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _began = _m.settings.onboarded;
+    _m.addListener(_begin);
     Native.instance
       ..onArrived = _m.takeArrived
       ..onOpened = _open;
@@ -48,9 +55,17 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     });
   }
 
+  /// What came while the first pages were read is taken in as soon as they are done, and the daily alarm is set.
+  void _begin() {
+    if (_began || !_m.settings.onboarded) return;
+    _began = true;
+    unawaited(_resume());
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _m.removeListener(_begin);
     super.dispose();
   }
 
@@ -63,7 +78,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     if (!_m.settings.onboarded) return;
     await _m.takeArrived();
     await _m.catchUp();
-    if (DateTime.now().difference(_looked) < const Duration(hours: 6)) return;
+    if (DateTime.now().difference(_looked) < const Duration(hours: 1)) return;
     _looked = DateTime.now();
     await _m.applySchedule();
     if (_m.settings.autoExtractors && !_m.settings.demo) await widget.updates.updatePack(_m);
@@ -109,8 +124,11 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
             theme: themeOf(s, dark: false),
             darkTheme: themeOf(s, dark: true),
             themeMode: switch (s.look) { Look.system => ThemeMode.system, Look.light => ThemeMode.light, _ => ThemeMode.dark },
-            themeAnimationDuration: Duration(milliseconds: s.motion ? 250 : 0),
-            builder: (context, child) => Gate(child: child!),
+            themeAnimationDuration: Duration(milliseconds: s.motion ? 450 : 0),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * s.textSize)),
+              child: Gate(child: child!),
+            ),
             home: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.dark,
               child: s.onboarded ? _Shell(key: _shell) : const Onboarding(),
@@ -129,6 +147,7 @@ class _Shell extends StatefulWidget {
 class _ShellState extends State<_Shell> {
   int _tab = 0;
   final _seen = {0};
+  bool _small = false;
   static const _tabs = [(Icons.home_rounded, 'Home'), (Icons.receipt_long_rounded, 'Activity'), (Icons.insights_rounded, 'Insights'), (Icons.tune_rounded, 'Manage')];
 
   void _go(int i) {
@@ -136,6 +155,7 @@ class _ShellState extends State<_Shell> {
     HapticFeedback.selectionClick();
     setState(() {
       _tab = i;
+      _small = false;
       _seen.add(i);
     });
   }
@@ -144,7 +164,14 @@ class _ShellState extends State<_Shell> {
   Widget build(BuildContext context) {
     final h = context.hues, wide = MediaQuery.sizeOf(context).width >= 900;
     final pages = [HomePage(onTab: _go), const ActivityPage(root: true), const InsightsPage(), const ManagePage()];
-    final body = Stack(children: [
+    final body = NotificationListener<UserScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis != Axis.vertical || n.direction == ScrollDirection.idle) return false;
+        final small = n.direction == ScrollDirection.reverse;
+        if (small != _small) setState(() => _small = small);
+        return false;
+      },
+      child: Stack(children: [
       for (var i = 0; i < pages.length; i++)
         if (_seen.contains(i))
           Positioned.fill(
@@ -152,11 +179,12 @@ class _ShellState extends State<_Shell> {
               ignoring: i != _tab,
               child: ExcludeSemantics(
                 excluding: i != _tab,
-                child: ExcludeFocus(excluding: i != _tab, child: _Tab(on: i == _tab, child: pages[i])),
+                child: ExcludeFocus(excluding: i != _tab, child: _Tab(side: (i - _tab).sign, child: pages[i])),
               ),
             ),
           ),
-    ]);
+      ]),
+    );
     final add = FloatingActionButton(onPressed: () => addCash(context), tooltip: 'Add cash', elevation: 0, highlightElevation: 0, backgroundColor: h.accent, foregroundColor: h.onAccent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.add_rounded, size: 28));
 
     return PopScope(
@@ -198,79 +226,42 @@ class _ShellState extends State<_Shell> {
                   Expanded(child: body),
                 ])
               : body,
-          bottomNavigationBar: wide ? null : _Bar(tab: _tab, tabs: _tabs, onTab: _go),
+          extendBody: true,
+          bottomNavigationBar: wide
+              ? null
+              : FloatingBar(tab: _tab, onTab: _go, small: _small, style: context.model.settings.bar, items: [
+                  for (final (i, (icon, name)) in _tabs.indexed)
+                    BarItem(icon, name, () => switch (i) {
+                          0 => context.still.save((s) => s.hideAmounts = !s.hideAmounts),
+                          1 => addCash(context),
+                          2 => context.go<void>(const FeesPage()),
+                          _ => context.go<void>(const AppearancePage()),
+                        }),
+                ]),
         ),
       ),
     );
   }
 }
 
-class _Bar extends StatelessWidget {
-  const _Bar({required this.tab, required this.tabs, required this.onTab});
-  final int tab;
-  final List<(IconData, String)> tabs;
-  final ValueChanged<int> onTab;
-  @override
-  Widget build(BuildContext context) {
-    final h = context.hues;
-    return Container(
-      decoration: BoxDecoration(color: h.surface, border: Border(top: BorderSide(color: h.line))),
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      child: SizedBox(
-        height: 64,
-        child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth / tabs.length;
-          return Stack(children: [
-            // One marker that travels, instead of four that blink.
-            AnimatedPositioned(
-              duration: context.ms(320),
-              curve: Curves.easeOutCubic,
-              left: w * tab + (w - 58) / 2,
-              top: 8,
-              child: Container(width: 58, height: 30, decoration: BoxDecoration(color: h.tint(h.accent, .18), borderRadius: BorderRadius.circular(12))),
-            ),
-            Row(children: [
-              for (final (i, (icon, name)) in tabs.indexed)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == tab,
-                    child: InkResponse(
-                      onTap: () => onTab(i),
-                      radius: 44,
-                      child: Column(children: [
-                        const SizedBox(height: 11),
-                        Icon(icon, size: 24, color: i == tab ? h.accent : h.soft),
-                        const SizedBox(height: 5),
-                        Text(name, style: context.text.labelSmall!.w(i == tab ? 650 : 500).copyWith(color: i == tab ? h.ink : h.soft)),
-                      ]),
-                    ),
-                  ),
-                ),
-            ]),
-          ]);
-        }),
-      ),
-    );
-  }
-}
-
-/// Keeps a page as it was left, and fades it in when it is back.
+/// Keeps a page as it was left. It comes in from the side it lies on.
 class _Tab extends StatelessWidget {
-  const _Tab({required this.on, required this.child});
-  final bool on;
+  const _Tab({required this.side, required this.child});
+
+  /// 0 is the open one, and the others are left or right of it.
+  final int side;
   final Widget child;
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
-        opacity: on ? 1 : 0,
-        duration: context.ms(on ? 220 : 90),
+        opacity: side == 0 ? 1 : 0,
+        duration: context.ms(side == 0 ? 260 : 120),
         curve: Curves.easeOut,
         child: AnimatedSlide(
-          offset: Offset(0, on ? 0 : .012),
-          duration: context.ms(260),
-          curve: Curves.easeOutCubic,
+          offset: Offset(side * .09, 0),
+          duration: context.ms(480),
+          curve: Curves.easeOutQuint,
           // Only what is in the page rests: the fade itself has to go on.
-          child: TickerMode(enabled: on, child: child),
+          child: TickerMode(enabled: side == 0, child: child),
         ),
       );
 }

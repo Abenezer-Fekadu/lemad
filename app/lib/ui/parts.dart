@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lemad_engine/lemad_engine.dart';
@@ -85,12 +87,72 @@ class Panel extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: color ?? context.hues.surface,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+  Widget build(BuildContext context) {
+    final box = Material(
+      color: color ?? context.hues.surface,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    );
+    return onTap == null ? box : Press(child: box);
+  }
+}
+
+/// Takes the size of what is in it, gently.
+class Grow extends StatelessWidget {
+  const Grow({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => context.moves ? AnimatedSize(duration: context.ms(320), curve: Curves.easeOutCubic, alignment: Alignment.topCenter, child: child) : child;
+}
+
+/// Turns from one form of a chart into another.
+class Swap extends StatelessWidget {
+  const Swap(this.form, {super.key, required this.child});
+  final Object form;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Grow(
+        child: AnimatedSwitcher(
+          duration: context.ms(420),
+          switchInCurve: Curves.easeOutQuint,
+          switchOutCurve: Curves.easeInQuint,
+          layoutBuilder: (now, before) => Stack(alignment: Alignment.topCenter, children: [...before, ?now]),
+          transitionBuilder: (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(a), child: child)),
+          child: KeyedSubtree(key: ValueKey(form), child: child),
+        ),
       );
+}
+
+/// Gives way under the finger, and springs back.
+class Press extends StatefulWidget {
+  const Press({super.key, required this.child, this.depth = .03});
+  final Widget child;
+  final double depth;
+  @override
+  State<Press> createState() => _PressState();
+}
+
+class _PressState extends State<Press> {
+  bool _down = false;
+  void _set(bool v) => _down == v || !mounted ? null : setState(() => _down = v);
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(scale: _down ? 1 - widget.depth : 1, duration: context.ms(_down ? 110 : 460), curve: _down ? Curves.easeOut : const Spring(), child: widget.child),
+      );
+}
+
+/// Goes a little too far and settles, like something with weight.
+class Spring extends Curve {
+  const Spring([this.bounce = .55]);
+
+  /// From 0, which is lively, to 1, which does not go too far at all.
+  final double bounce;
+  @override
+  double transformInternal(double t) => 1 - math.exp(-7.5 * t) * math.cos((1 - bounce) * 14 * t) * (1 - t);
 }
 
 class Head extends StatelessWidget {
@@ -140,6 +202,9 @@ class CategoryBadge extends StatelessWidget {
   Widget build(BuildContext context) => Badge2(iconOf(category.icon), context.hues.palette[category.color], size: size);
 }
 
+/// The banks with a logo, in assets/banks.
+const logos = {'abay', 'addis', 'ahadu', 'amhara', 'awash', 'berhan', 'boa', 'bunna', 'cbe', 'cbebirr', 'coop', 'dashen', 'enat', 'gadaa', 'global', 'hibret', 'hijra', 'kacha', 'lion', 'mpesa', 'nib', 'oromia', 'siinqee', 'telebirr', 'tsedey', 'tsehay', 'wegagen', 'zamzam', 'zemen'};
+
 class BankBadge extends StatelessWidget {
   const BankBadge(this.bank, {super.key, this.size = 42, this.color});
   final Bank bank;
@@ -148,6 +213,21 @@ class BankBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final round = BorderRadius.circular(size * .34);
+    if (logos.contains(bank.id)) {
+      // With a colour of its own, an account is told from another of the same bank by its ring.
+      final own = color != null && color != bank.color;
+      return ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          foregroundDecoration: BoxDecoration(borderRadius: round, border: Border.all(color: own ? Color(color!) : context.hues.line, width: own ? 2 : 1)),
+          decoration: BoxDecoration(borderRadius: round),
+          clipBehavior: Clip.antiAlias,
+          child: Image.asset('assets/banks/${bank.id}.png', width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+        ),
+      );
+    }
     final c = Color(color ?? bank.color);
     final label = bank.label;
     final short = label.length <= 4 ? label : label.split(RegExp(r'\s+')).map((w) => w[0]).take(2).join();
@@ -157,11 +237,32 @@ class BankBadge extends StatelessWidget {
         width: size,
         height: size,
         padding: EdgeInsets.all(size * .13),
-        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(size * .34)),
+        decoration: BoxDecoration(color: c, borderRadius: round),
         child: FittedBox(fit: BoxFit.scaleDown, child: Text(short.length == 1 ? short.toUpperCase() : short, style: context.text.labelMedium!.w(700).copyWith(color: ink, fontSize: size * .34, height: 1))),
       ),
     );
   }
+}
+
+/// The bank of a transaction, small, on the corner of its badge.
+class WithBank extends StatelessWidget {
+  const WithBank(this.bank, {super.key, required this.child, this.color});
+  final Bank bank;
+  final int? color;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+        child,
+        Positioned(
+          right: -5,
+          bottom: -5,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(color: context.hues.surface, borderRadius: BorderRadius.circular(9)),
+            child: BankBadge(bank, size: 19, color: color),
+          ),
+        ),
+      ]);
 }
 
 /// An amount that runs from the last one to the new one.
@@ -199,8 +300,8 @@ class Enter extends StatefulWidget {
 }
 
 class _EnterState extends State<Enter> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
-  late final _a = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final _a = CurvedAnimation(parent: _c, curve: Curves.easeOutQuint);
   bool _begun = false;
 
   @override
@@ -227,7 +328,7 @@ class _EnterState extends State<Enter> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => FadeTransition(
         opacity: _a,
-        child: AnimatedBuilder(animation: _a, builder: (_, child) => Transform.translate(offset: Offset(0, 14 * (1 - _a.value)), child: child), child: widget.child),
+        child: AnimatedBuilder(animation: _a, builder: (_, child) => Transform.translate(offset: Offset(0, 22 * (1 - _a.value)), child: child), child: widget.child),
       );
 }
 
@@ -242,16 +343,15 @@ class Pick<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = context.hues;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: h.raised, borderRadius: BorderRadius.circular(13)),
-      child: Row(mainAxisSize: dense ? MainAxisSize.min : MainAxisSize.max, children: [
-        for (final MapEntry(key: k, value: o) in options.entries)
-          () {
+    final keys = options.keys.toList(), at = keys.indexOf(value);
+    final row = Row(children: [
+      for (final MapEntry(key: k, value: o) in options.entries)
+        Expanded(
+          child: () {
             final on = k == value;
             final name = o is String ? o : (o as (IconData, String)).$2;
             final color = on ? h.ink : h.soft;
-            final cell = Semantics(
+            return Semantics(
               button: true,
               selected: on,
               label: name,
@@ -264,23 +364,40 @@ class Pick<T> extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onPick(k);
                   },
-                  child: AnimatedContainer(
-                    duration: context.ms(200),
-                    curve: Curves.easeOut,
+                  child: Container(
                     height: dense ? 34 : 38,
                     alignment: Alignment.center,
                     padding: EdgeInsets.symmetric(horizontal: dense ? 11 : 6),
-                    decoration: BoxDecoration(color: on ? h.surface : h.surface.withValues(alpha: 0), borderRadius: BorderRadius.circular(10)),
                     child: o is String
-                        ? Text(o, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium!.copyWith(color: color))
+                        ? AnimatedDefaultTextStyle(duration: context.ms(200), style: context.text.labelMedium!.copyWith(color: color), child: Text(o, maxLines: 1, overflow: TextOverflow.ellipsis))
                         : Icon((o as (IconData, String)).$1, size: 18, color: color),
                   ),
                 ),
               ),
             );
-            return dense ? cell : Expanded(child: cell);
           }(),
+        ),
+    ]);
+    // One thumb that slides from one to the other.
+    final body = Material(
+      type: MaterialType.transparency,
+      child: Stack(children: [
+        if (at >= 0)
+          Positioned.fill(
+            child: AnimatedAlign(
+              alignment: AlignmentDirectional(keys.length < 2 ? 0 : at / (keys.length - 1) * 2 - 1, 0),
+              duration: context.ms(420),
+              curve: const Spring(.7),
+              child: FractionallySizedBox(widthFactor: 1 / keys.length, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: h.surface, borderRadius: BorderRadius.circular(10)))),
+            ),
+          ),
+        row,
       ]),
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: h.raised, borderRadius: BorderRadius.circular(13)),
+      child: dense ? IntrinsicWidth(child: body) : body,
     );
   }
 }
@@ -415,7 +532,8 @@ class Page2 extends StatelessWidget {
         body: Wide(
           child: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, (floating == null ? 32 : 100) + MediaQuery.paddingOf(context).bottom), children: [
             if (lead != null) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 16), child: Text(lead!, style: context.text.bodyMedium!.copyWith(color: context.hues.soft))),
-            ...children,
+            // The first ones come in one after the other. What is scrolled to is simply there.
+            for (final (i, c) in children.indexed) i < 9 ? Enter(order: i, child: c) : c,
           ]),
         ),
       );

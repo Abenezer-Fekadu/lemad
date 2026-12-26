@@ -163,7 +163,7 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
         onPressed: () async {
           final t = m.ledger.txns.firstOrNull;
           final (title, body) = t == null ? ('This is what they look like', 'The name, the fee and the balance are here.') : m.describeTxn(t);
-          await Native.instance.notify(id: 3, channel: 'transactions', title: title, body: body, payload: t == null ? null : 'txn:${t.id}');
+          await Native.instance.notify(id: 3, channel: 'transactions', title: title, body: body, payload: t == null ? null : 'txn:${t.id}', bank: t?.account.bank.id);
         },
         child: const Text('Send one to try'),
       ),

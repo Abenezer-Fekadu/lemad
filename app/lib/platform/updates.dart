@@ -132,7 +132,10 @@ class Updates extends ChangeNotifier {
     try {
       final r = await _http.get(Uri.https('raw.githubusercontent.com', '/$repo/main/app/assets/pack.json')).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200 || r.bodyBytes.length > 2000000) return null;
-      return await model.usePack((jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast());
+      final used = await model.usePack((jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast());
+      // Messages of a bank that was unknown until now were passed over. Now they are not.
+      if (used) await model.catchUp(everything: true);
+      return used;
     } on Object catch (e) {
       debugPrint('$e');
       return null;

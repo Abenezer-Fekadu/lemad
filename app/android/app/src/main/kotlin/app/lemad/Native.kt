@@ -113,6 +113,7 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             "askInstall" -> start(result, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null)))
             "install" -> later(result) { Updater.install(context, call.arguments as String) }
             "sdk" -> result.success(Build.VERSION.SDK_INT)
+            "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null))
             "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
             "done" -> {
                 result.success(null)

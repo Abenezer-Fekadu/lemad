@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart' hide Flow;
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../data/model.dart';
+import 'calendar.dart';
+import 'icons.dart';
 import 'manage/categories.dart';
 import 'parts.dart';
 import 'theme.dart';
@@ -31,7 +33,8 @@ class Filter {
 
   bool get any => account != null || flow != null || category != null || month != null || day != null || feesOnly || party != null;
 
-  List<Txn> of(List<Txn> all) {
+  /// [more] is what else can be found of a transaction, like the name that the user gave its account.
+  List<Txn> of(List<Txn> all, [String Function(Txn)? more]) {
     // Every word has to be somewhere. Amounts may be typed with commas.
     final words = text.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => RegExp(r'^[\d,]+(\.\d+)?$').hasMatch(w) ? w.replaceAll(',', '') : w).toList();
     final who = party == null ? null : nameKey(party);
@@ -44,14 +47,14 @@ class Filter {
             (day == null || dayOf(t.date) == day) &&
             (!feesOnly || t.fees > 0) &&
             (who == null || nameKey(t.title) == who) &&
-            words.every(t.haystack.contains))
+            words.every((w) => t.haystack.contains(w) || (more?.call(t).contains(w) ?? false)))
           t,
     ];
   }
 }
 
 Future<void> openFiltered(BuildContext context, Filter f) => context.go(Scaffold(appBar: AppBar(title: const Text('Transactions')), body: ActivityPage(start: f)));
-Future<void> openDay(BuildContext context, DateTime d) => openFiltered(context, Filter(day: dayOf(d)));
+Future<void> openDay(BuildContext context, DateTime d) => context.sheet<void>(DaySheet(dayOf(d)));
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key, this.start = const Filter(), this.root = false});
@@ -81,7 +84,8 @@ class _ActivityPageState extends State<ActivityPage> {
     if (_of == m.ledger && _with == _f) return;
     _of = m.ledger;
     _with = _f;
-    _found = _f.of(m.ledger.txns);
+    final names = <String, String>{};
+    _found = _f.of(m.ledger.txns, (t) => '${names[t.account.id] ??= m.nameOf(t.account).toLowerCase()} ${kindName(t.p.kind, t.incoming).toLowerCase()} ${t.incoming ? 'in income' : 'out'} ${t.own ? 'own' : ''}');
     final rows = <Object>[];
     DateTime? day;
     for (final t in _found) {
@@ -109,10 +113,41 @@ class _ActivityPageState extends State<ActivityPage> {
     if (a != null) _set(_f.copyWith(account: a.isEmpty ? null : a));
   }
 
+  /// Accounts and categories that are meant by what is typed, and with a chosen account, its categories.
+  List<Widget> _offers(AppModel m) {
+    final q = _f.text.trim().toLowerCase();
+    if (q.length >= 2) {
+      bool like(String s) => s.toLowerCase().split(' ').any((w) => w.startsWith(q)) || s.toLowerCase().startsWith(q);
+      void take(Filter f) {
+        _search.clear();
+        _set(f.copyWith(text: ''));
+      }
+
+      return [
+        if (_f.account == null)
+          for (final a in m.openAccounts.where((a) => like(m.nameOf(a)) || like(a.bank.name)).take(4)) Pill('In ${m.nameOf(a)}', icon: Icons.account_balance_wallet_rounded, on: false, onTap: () => take(_f.copyWith(account: a.id))),
+        if (_f.category == null)
+          for (final c in m.categories.where((c) => !c.hidden && like(c.name)).take(4)) Pill('All ${c.name}', icon: iconOf(c.icon), on: false, onTap: () => take(_f.copyWith(category: c.id))),
+      ];
+    }
+    if (_f.account == null) return const [];
+    final by = <String, int>{};
+    for (final t in Filter(account: _f.account, flow: _f.flow, month: _f.month, day: _f.day).of(m.ledger.txns)) {
+      by.update(t.category.id, (v) => v + t.p.amount, ifAbsent: () => t.p.amount);
+    }
+    if (by.length < 2) return const [];
+    final ids = by.keys.toList()..sort((a, b) => by[b]!.compareTo(by[a]!));
+    return [
+      for (final id in ids)
+        Pill('${m.category(id).name}  ${m.brief(by[id]!)}', icon: iconOf(m.category(id).icon), on: _f.category == id, onTap: () => _set(_f.copyWith(category: _f.category == id ? null : id))),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = context.model, h = context.hues;
     _read(m);
+    final offers = _offers(m);
     final sums = Totals();
     _found.forEach(sums.add);
     final account = _f.account == null ? null : m.ledger.accounts.where((a) => a.id == _f.account).firstOrNull;
@@ -129,7 +164,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 textInputAction: TextInputAction.search,
                 onChanged: (v) => _set(_f.copyWith(text: v)),
                 decoration: InputDecoration(
-                  hintText: 'Name, amount, note or reference',
+                  hintText: 'Name, account, category, amount…',
                   prefixIcon: Icon(Icons.search_rounded, color: h.soft),
                   suffixIcon: _f.text.isEmpty
                       ? null
@@ -165,6 +200,9 @@ class _ActivityPageState extends State<ActivityPage> {
                   }),
                   Pill('With fees', on: _f.feesOnly, onTap: () => _set(_f.copyWith(feesOnly: !_f.feesOnly))),
                 ]),
+              ),
+              Grow(
+                child: offers.isEmpty ? const SizedBox(width: double.infinity) : SingleChildScrollView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, child: Row(spacing: 8, children: offers)),
               ),
               if (_found.isNotEmpty)
                 Padding(

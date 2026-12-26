@@ -32,9 +32,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/pack.json
+    - assets/banks/
     - assets/changes.json
     - assets/fonts/HankenGrotesk-OFL.txt
     - assets/fonts/BricolageGrotesque-OFL.txt
+    - assets/fonts/Nunito-OFL.txt
+    - assets/fonts/Fraunces-OFL.txt
+    - assets/fonts/SpaceGrotesk-OFL.txt
+    - assets/fonts/Sora-OFL.txt
   fonts:
     - family: Hanken
       fonts:
@@ -42,3 +47,15 @@ flutter:
     - family: Bricolage
       fonts:
         - asset: assets/fonts/BricolageGrotesque.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces.ttf
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora.ttf

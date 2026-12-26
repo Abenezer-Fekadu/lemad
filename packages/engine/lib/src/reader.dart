@@ -201,6 +201,7 @@ String? cleanName(String? raw) {
       .replaceAll(RegExp(r'\s*-\s*B2C\b.*', caseSensitive: false), '')
       .replaceAll(RegExp(r'^\s*(?:\d+|[\d*]+)\s*-\s*'), '')
       .replaceAll(RegExp(r'\s+\d{5,}$'), '')
+      .replaceAll(RegExp(r'^\s*the\s+(?=\S+\s+\S+\s+\S)', caseSensitive: false), '')
       .replaceAll(RegExp(r'^[\s\-:.,()]+|[\s\-:,(]+$'), '')
       .replaceAll(RegExp(r'\s+'), ' ');
   if (s.length < 2) return null;

@@ -1,9 +1,13 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lemad/data/model.dart';
 import 'package:lemad/data/pin.dart';
+import 'package:lemad/data/settings.dart';
 import 'package:lemad/data/store_memory.dart';
+import 'package:lemad/data/together.dart';
+import 'package:lemad/ui/parts.dart' show logos;
 import 'package:lemad/platform/updates.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
@@ -138,6 +142,81 @@ void main() {
     expect((m.brief(1290000), m.brief(150000000), m.brief(50000)), ('12.9K', '1.5M', '500'));
     m.settings.hideAmounts = true;
     expect(m.money(500), isNot(contains('5')));
+  });
+
+  test('a format can be put right without a new version', () async {
+    final m = await fresh();
+    await m.ingest([cbe('Dear Sara, ETB 40.00 was swallowed by Abel Tesfaye. Your Current Balance is ETB 60.00.')]);
+    expect(m.ledger.txns, isEmpty);
+    final pack = (jsonDecode(m.packWith({})) as Map).cast<String, Object?>();
+    pack['extractors'] = [...pack['extractors'] as List, {'id': 'swallow', 'bank': 'cbe', 'version': 1, 'flow': 'outgoing', 'format': '{*}ETB {amount} was swallowed by {party}. Your Current Balance is ETB {balance}.'}];
+    expect(pack['version'], m.packVersion);
+    expect(await m.usePack(pack), isTrue);
+    expect((m.ledger.txns.single.p.amount, m.ledger.txns.single.p.party), (4000, 'Abel Tesfaye'));
+    expect(await m.usePack(pack), isFalse);
+    await expectLater(m.usePack({'version': 99}), throwsA(anything));
+    expect(m.ledger.txns, hasLength(1));
+  });
+
+  test('what this phone learned can be given to others', () async {
+    final a = await fresh();
+    await a.ingest([cbe(debit.replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '1,012.00'))]);
+    expect(a.own, hasLength(1));
+    final text = a.packWith({a.own.single.key});
+    expect(text, isNot(contains('Sara')));
+    expect(text, isNot(contains('Abel')));
+    final b = await fresh();
+    expect(await b.usePack((jsonDecode(text) as Map).cast()), isTrue);
+    await b.ingest([cbe(debit.replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '1,012.00'))]);
+    expect((b.own.length, b.ledger.txns.single.p.levy), (0, 50));
+  });
+
+  test('starting over keeps what the user did', () async {
+    final m = await fresh();
+    await m.ingest([cbe(credit), cbe(debit)]);
+    final t = m.ledger.txns.first;
+    await m.edit(t.id, const Edits(note: 'Mine'));
+    final r = await m.startOver();
+    expect((r.before, r.after, r.messages, m.txn(t.id)!.note), (2, 2, 2, 'Mine'));
+  });
+
+  test('a budget with others', () async {
+    final a = await fresh(), b = await fresh();
+    await a.ingest([cbe(debit)]);
+    await a.save((s) => s
+      ..shareName = 'Sara'
+      ..shareId = 'a');
+    final code = 'Copy all of this\n\n${a.myself.code}\n\nSent from my phone';
+    expect(code, isNot(contains('Abel')));
+    await b.putPerson(Person.read(code));
+    expect(b.people.single.of(b.thisMonth).values.single, 101150);
+    // Once more replaces, and does not add.
+    await b.putPerson(Person.read(code));
+    expect(b.people, hasLength(1));
+    await expectLater(a.putPerson(Person.read(code)), throwsFormatException);
+    for (final bad in ['hello', 'lemad1:abc', a.myself.code.substring(0, 60)]) {
+      expect(() => Person.read(bad), throwsFormatException);
+    }
+    a.settings.shareCategories = [];
+    expect(a.myself.days, isEmpty);
+  });
+
+  test('every logo is there, and belongs to a bank', () {
+    final files = {for (final f in Directory('assets/banks').listSync()) f.uri.pathSegments.last.replaceFirst('.png', '')};
+    expect(files, logos);
+    final banks = {for (final b in (jsonDecode(File('assets/pack.json').readAsStringSync()) as Map)['banks'] as List) (b as Map)['id']};
+    expect(logos.difference(banks.cast()), {'kacha'});
+  });
+
+  test('settings survive being written', () {
+    final s = Settings()
+      ..font = 'soft'
+      ..textSize = 1.12
+      ..bar = 'colour'
+      ..shareBudget = 5
+      ..shareCategories = ['food'];
+    final r = Settings((jsonDecode(jsonEncode(s.toJson())) as Map).cast());
+    expect(r.toJson(), s.toJson());
   });
 
   test('the day in a line', () async {

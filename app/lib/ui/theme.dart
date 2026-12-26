@@ -19,7 +19,26 @@ const accents = <String, Accent>{
   'berbere': Accent('Berbere', Color(0xffa2341f), Color(0xfff39a85), (Color(0xff661c10), Color(0xffa83c26))),
   'teff': Accent('Teff', Color(0xff7b5a1e), Color(0xffdfb970), (Color(0xff48330f), Color(0xff826126))),
   'plum': Accent('Plum', Color(0xff6b3a78), Color(0xffd2a6de), (Color(0xff41204b), Color(0xff75428a))),
+  'dahlak': Accent('Dahlak', Color(0xff0b6470), Color(0xff6fcbd6), (Color(0xff063c44), Color(0xff107886))),
+  'jacaranda': Accent('Jacaranda', Color(0xff5146a8), Color(0xffb7b0f7), (Color(0xff2b2468), Color(0xff6257c4))),
+  'rose': Accent('Rose', Color(0xffa02c5d), Color(0xfff59bbd), (Color(0xff5f1535), Color(0xffae3a6b))),
   'slate': Accent('Slate', Color(0xff2b3833), Color(0xffcbd6d0), (Color(0xff17201d), Color(0xff3b4b45))),
+};
+
+/// Two typefaces that go together: for titles, and for everything else. Null is the one of the device.
+class Typeface {
+  const Typeface(this.name, this.title, this.body);
+  final String name;
+  final String? title, body;
+}
+
+const typefaces = <String, Typeface>{
+  'lemad': Typeface('Lemad', 'Bricolage', 'Hanken'),
+  'soft': Typeface('Soft', 'Nunito', 'Nunito'),
+  'classic': Typeface('Classic', 'Fraunces', 'Hanken'),
+  'sharp': Typeface('Sharp', 'SpaceGrotesk', 'SpaceGrotesk'),
+  'wide': Typeface('Wide', 'Sora', 'Sora'),
+  'device': Typeface('Device', null, null),
 };
 
 /// The colours of everything that is not a stock widget.
@@ -57,15 +76,17 @@ class Hues extends ThemeExtension<Hues> {
 
   factory Hues.of(String accent, {required bool dark, bool black = false}) {
     final a = accents[accent] ?? accents.values.first;
+    // Everything takes a little of the colour, so that a theme is more than its buttons.
+    Color mix(int base, double much) => Color.lerp(Color(base), dark ? a.hero.$2 : a.light, much)!;
     return dark
         ? Hues(
             dark: true,
-            ground: black ? Colors.black : const Color(0xff0d1311),
-            surface: black ? const Color(0xff0e1210) : const Color(0xff151d1a),
-            raised: black ? const Color(0xff181e1b) : const Color(0xff1f2925),
+            ground: black ? Colors.black : mix(0xff0d1010, .07),
+            surface: black ? mix(0xff0e1111, .06) : mix(0xff151a1a, .1),
+            raised: black ? mix(0xff181d1c, .08) : mix(0xff1f2525, .13),
             ink: const Color(0xffe9efeb),
             soft: const Color(0xff9daaa3),
-            line: const Color(0xff26312c),
+            line: mix(0xff272d2d, .16),
             accent: a.dark,
             onAccent: const Color(0xff0b1512),
             hero: a.hero,
@@ -75,12 +96,12 @@ class Hues extends ThemeExtension<Hues> {
           )
         : Hues(
             dark: false,
-            ground: const Color(0xfff3f5f1),
+            ground: mix(0xfff6f7f5, .035),
             surface: const Color(0xffffffff),
-            raised: const Color(0xffe9ede7),
+            raised: mix(0xffeef0ed, .055),
             ink: const Color(0xff13201b),
             soft: const Color(0xff586660),
-            line: const Color(0xffdfe4dd),
+            line: mix(0xffe5e8e4, .07),
             accent: a.light,
             onAccent: Colors.white,
             hero: a.hero,
@@ -93,10 +114,28 @@ class Hues extends ThemeExtension<Hues> {
   @override
   Hues copyWith() => this;
   @override
-  Hues lerp(Hues? other, double t) => t < .5 ? this : other ?? this;
+  Hues lerp(Hues? o, double t) {
+    if (o == null) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return Hues(
+      dark: t < .5 ? dark : o.dark,
+      ground: c(ground, o.ground),
+      surface: c(surface, o.surface),
+      raised: c(raised, o.raised),
+      ink: c(ink, o.ink),
+      soft: c(soft, o.soft),
+      line: c(line, o.line),
+      accent: c(accent, o.accent),
+      onAccent: c(onAccent, o.onAccent),
+      hero: (c(hero.$1, o.hero.$1), c(hero.$2, o.hero.$2)),
+      palette: [for (final (i, p) in palette.indexed) c(p, o.palette[i])],
+      good: c(good, o.good),
+      bad: c(bad, o.bad),
+    );
+  }
 }
 
-TextStyle _font(String family, double size, double weight, Color c, {double height = 1.35, double spacing = 0}) => TextStyle(
+TextStyle _font(String? family, double size, double weight, Color c, {double height = 1.35, double spacing = 0}) => TextStyle(
       fontFamily: family,
       fontSize: size,
       fontWeight: FontWeight.values[(weight / 100).round() - 1],
@@ -116,7 +155,7 @@ extension Styles on TextStyle {
 
 ThemeData themeOf(Settings s, {required bool dark}) {
   final h = Hues.of(s.accent, dark: dark, black: s.look == Look.black);
-  const title = 'Bricolage', body = 'Hanken';
+  final Typeface(:title, :body) = typefaces[s.font] ?? typefaces.values.first;
   final scheme = ColorScheme.fromSeed(seedColor: h.accent, brightness: dark ? Brightness.dark : Brightness.light).copyWith(
     primary: h.accent,
     onPrimary: h.onAccent,

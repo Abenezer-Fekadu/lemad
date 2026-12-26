@@ -6,12 +6,14 @@
       "Reads the messages of 33 Ethiopian banks and wallets, and tells you what each one says as it arrives",
       "Writes its own extractors for formats it has not seen, and new versions when a bank changes one",
       "All balances in one place, checked against every message",
-      "Fees, VAT and the disaster levy of each transaction, and what they add up to",
-      "Charts by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar",
-      "Your own categories, budgets, notes and cash",
-      "A lock with PIN, fingerprint or face",
-      "A summary each evening",
-      "New versions and new extractors by themselves"
+      "Fees, VAT and the disaster levy: what they add up to, who took them and how they come about",
+      "A calendar of your days, with what is still to come this month",
+      "Check a payment: did it go through, fail or come back?",
+      "Charts to play with: a river of money, bubbles, a ring, tiles, bars and lines, in the Gregorian or the Ethiopian calendar",
+      "Budgets, also shared with others, and your own categories, notes and cash",
+      "Nine colours, six typefaces and a bar that you can slide along",
+      "A lock with PIN, fingerprint or face, and a summary each evening",
+      "New versions and new formats by themselves"
     ]
   }
 ]

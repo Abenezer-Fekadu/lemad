@@ -2,7 +2,7 @@
 
 Your bank already tells you where your money goes, one message at a time. Lemad reads those messages and makes one picture of them: the balance of every account, what comes in, what goes out, and every fee. It works on your device, and nothing leaves it.
 
-<p><img src="docs/home.png" width="24%" alt="Home: balance of all accounts, and the month in and out"> <img src="docs/insights.png" width="24%" alt="Insights: a month by day and by category"> <img src="docs/teach.png" width="24%" alt="Teaching a message by tapping its words"> <img src="docs/dark.png" width="24%" alt="The calendar of spending, in the dark look"></p>
+<p><img src="docs/home.png" width="24%" alt="Home: balance of all accounts, and the month in and out"> <img src="docs/insights.png" width="24%" alt="Insights: the money of a month as a river"> <img src="docs/teach.png" width="24%" alt="Teaching a message by tapping its words"> <img src="docs/dark.png" width="24%" alt="The calendar, each day with its amounts, in the dark look"></p>
 
 ## What it does
 
@@ -11,10 +11,15 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 - **Writes its own extractors.** When a bank changes its wording, Lemad notices that the old pattern no longer says everything, and writes a new version of it. You can look at each one, edit it, or make one by tapping words in a message.
 - **Checks itself.** Each amount and fee is held against the balance before and after it.
 - **All your accounts** together and apart. Transfers between them count as neither income nor spending.
-- **Fees**: service fee, VAT and disaster levy of each transaction, by month and by account.
-- **Charts** by month, day, weekday, hour and category, each in several forms, in the Gregorian or the Ethiopian calendar.
-- **Your own way**: categories, budgets, notes, cash, colours, and what is on the home page.
-- **A lock** with PIN, fingerprint or face, a **summary each evening**, search, backups, and export to a spreadsheet.
+- **Fees and VAT**: service fee, VAT and disaster levy, who took them, and how the last one came about.
+- **Calendar**: each day in and out, coloured by how much, and everything about a day when you touch it; and what comes every month, with the day it is next expected.
+- **Check a payment** by its reference, amount or receipt: did it go through, fail or come back?
+- **Shared budgets**: each person sends a code with what they spent by day and category. No server, no names, no messages.
+- **Charts** by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar. Money can be a river from where it came to where it went, bubbles, a ring to run a finger around, tiles, bars or lines, and what is left of the budget is water in a tank.
+- **Your own way**: categories, budgets, notes, cash, nine colours, six typefaces, the size of the text, the bar, and what is on the home page.
+- **Search** by name, amount, reference, account or category, or any of them together.
+- **A lock** with PIN, fingerprint or face, a **summary each evening**, backups to export and import, and a spreadsheet.
+- **Good to know**, a page with everything that is easy to miss.
 - **Updates itself** from the releases here.
 
 ## Install
@@ -65,11 +70,17 @@ The fields are `amount`, `balance`, `fee`, `vat`, `levy`, `total`, `party`, `par
 
 ### A new format for everyone
 
-1. Add the message to `packages/engine/test/formats.dart`, with what should be read. Replace every name and number.
-2. In `packages/engine`, run `dart run tool/pack.dart`. It writes the extractor into the pack and raises its version.
-3. Run `dart test`, and push to `main`.
+Each phone looks at `app/assets/pack.json` on `main` about once an hour while Lemad is used, and once a day otherwise. It takes the file if it changed, and reads the messages it did not understand again. So a push is enough, with no new version of the app.
 
-Every phone takes the new pack within a day, without a new version of the app.
+**From the phone.** Teach Lemad the message, or let it learn by itself. Then open Manage, *Formats on GitHub*. It makes a new `pack.json` with what you choose; paste it into the file on GitHub and commit. No names, accounts or numbers from the messages are in it, only the words around them.
+
+**On GitHub.** Edit `pack.json` and correct a `format`, or add one. A pack with a mistake in it is not taken by any phone, and the check on GitHub says what is wrong.
+
+**With tests**, which is best for the formats that many use:
+
+1. Add the message to `packages/engine/test/formats.dart`, with what should be read. Replace every name and number.
+2. In `packages/engine`, run `dart run tool/pack.dart`. It writes the extractor into the pack.
+3. Run `dart test`, and push to `main`.
 
 ### Build
 
@@ -95,4 +106,6 @@ Keep the key. Android only updates an app with one that is signed by the same ke
 
 ## Licence
 
-MIT. The typefaces [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) are under the SIL Open Font License.
+MIT, except the logos in `app/assets/banks`. They are trademarks of the banks and wallets, taken from [ethiopian-bank-logos](https://github.com/nikodimosn/ethiopian-bank-logos), and only say which account is which. Lemad is not made or endorsed by any of them. If yours should not be here, open an issue.
+
+The typefaces Hanken Grotesk, Bricolage Grotesque, Nunito, Fraunces, Space Grotesk and Sora are under the SIL Open Font License; the texts are in `app/assets/fonts`.

@@ -5,12 +5,17 @@ import 'package:lemad_engine/lemad_engine.dart';
 import '../data/model.dart';
 import 'accounts.dart';
 import 'activity.dart';
+import 'calendar.dart';
 import 'charts.dart';
+import 'check.dart';
+import 'fees.dart';
+import 'live.dart';
 import 'icons.dart';
 import 'manage/appearance.dart';
 import 'manage/categories.dart';
 import 'manage/data.dart';
 import 'manage/messages.dart';
+import 'manage/together.dart';
 import 'parts.dart';
 import 'theme.dart';
 import 'txns.dart';
@@ -27,6 +32,7 @@ class HomePage extends StatelessWidget {
     final review = m.toReview.length;
     final list = m.ledger.txns;
     final cards = <String, Widget Function()>{
+      'quick': () => const _Quick(),
       'flow': () => _Flow(onMore: () => onTab(2)),
       'accounts': () => const _Accounts(),
       'notes': () => const _Notes(),
@@ -37,7 +43,7 @@ class HomePage extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: () => m.catchUp(),
       child: Wide(
-        child: ListView(padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 10, 16, 28), children: [
+        child: ListView(padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 10, 16, 28 + MediaQuery.paddingOf(context).bottom), children: [
           Row(children: [
             const SizedBox(width: 4),
             Expanded(child: Text(_greeting(m.now), style: context.text.headlineSmall)),
@@ -129,7 +135,8 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
             Amount(v, cents: false, style: context.text.titleMedium!.copyWith(color: white)),
           ]),
         );
-    return ClipRRect(
+    return Press(
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: Material(
         child: Ink(
@@ -159,6 +166,40 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
           ),
         ),
       ),
+    ));
+  }
+}
+
+class _Quick extends StatelessWidget {
+  const _Quick();
+  @override
+  Widget build(BuildContext context) {
+    final h = context.hues;
+    Widget one(IconData icon, String name, Widget page) => Expanded(
+          child: Semantics(
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => context.go<void>(page),
+              child: Press(
+                depth: .09,
+                child: Column(children: [
+                  Container(width: 54, height: 54, decoration: BoxDecoration(color: h.surface, borderRadius: BorderRadius.circular(19)), child: Icon(icon, color: h.accent, size: 24)),
+                  const SizedBox(height: 7),
+                  Text(name, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        one(Icons.calendar_month_rounded, 'Calendar', const CalendarPage()),
+        one(Icons.percent_rounded, 'Fees', const FeesPage()),
+        one(Icons.verified_rounded, 'Check', const CheckPage()),
+        one(Icons.group_rounded, 'Together', const TogetherPage()),
+      ]),
     );
   }
 }
@@ -280,7 +321,7 @@ class BudgetBar extends StatelessWidget {
               ]),
               const SizedBox(height: 7),
               Stack(children: [
-                Meter(share, over ? h.bad : (close ? h.palette[3] : h.accent), height: 8),
+                Meter(share, over ? h.bad : (close ? h.palette[3] : h.accent), height: 9),
                 if (pace != null && pace! < 1) Positioned.fill(child: Align(alignment: Alignment(pace! * 2 - 1, 0), child: Container(width: 2, color: h.ink))),
               ]),
               const SizedBox(height: 4),
@@ -309,11 +350,42 @@ class _Budget extends StatelessWidget {
         child: m.settings.budget == null && set.isEmpty
             ? Line(icon: Icons.track_changes_rounded, title: 'Set a budget', text: 'You are told before it runs out.', last: true, onTap: () => context.go(const BudgetsPage()))
             : Column(children: [
-                if (m.settings.budget case final b?) BudgetBar(name: 'All spending', spent: r.totals.spent, budget: b, pace: pace),
+                if (m.settings.budget case final b?) Padding(padding: const EdgeInsets.fromLTRB(9, 0, 9, 4), child: _Left(r, b)),
                 for (final c in set.take(3)) BudgetBar(name: c.name, leading: CategoryBadge(c, size: 36), spent: by[c.id] ?? 0, budget: c.budget!, pace: pace),
               ]),
       ),
     ]);
+  }
+}
+
+/// What is left of the budget of the month, as water in a tank.
+class _Left extends StatelessWidget {
+  const _Left(this.r, this.budget);
+  final MonthReport r;
+  final int budget;
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, h = context.hues;
+    final left = budget - r.totals.spent, days = r.month.days - r.daysSoFar(m.now) + 1, pace = 1 - r.daysSoFar(m.now) / r.month.days;
+    final share = left / budget, over = left < 0;
+    final say = over
+        ? 'The budget of ${m.money(budget, cents: false)} is used up.'
+        : '${m.money(left ~/ days, cents: false)} a day for ${days == 1 ? 'today' : 'the next $days days'}. ${share >= pace ? 'Ahead of an even pace.' : 'Faster than an even pace.'}';
+    return Tank(
+      level: share,
+      pace: pace > 0 && !over ? pace : null,
+      color: over ? h.bad : (share < .2 ? h.palette[3] : h.accent),
+      height: 104 + MediaQuery.textScalerOf(context).scale(40),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (over || share < .2) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(over ? Icons.error_rounded : Icons.warning_rounded, size: 17, color: h.ink)),
+          Expanded(child: Text(over ? 'Over the budget by' : 'Left in ${r.month.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium)),
+        ]),
+        Amount(left.abs(), cents: false, style: context.text.headlineMedium!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)),
+        const Spacer(),
+        Text(say, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodySmall!.copyWith(color: h.ink)),
+      ]),
+    );
   }
 }
 

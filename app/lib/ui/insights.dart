@@ -3,8 +3,10 @@ import 'package:lemad_engine/lemad_engine.dart';
 
 import 'activity.dart';
 import 'charts.dart';
+import 'fees.dart';
 import 'home.dart';
 import 'icons.dart';
+import 'live.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -44,10 +46,10 @@ class _InsightsPageState extends State<InsightsPage> {
     // Of the month before, only as many days as this one has had.
     final cut = month.has(m.now) ? far : before.month.days;
     int until(int Function(Totals) f) => before.byDay.take(cut).fold(0, (s, d) => s + f(d));
-    Widget tile(String name, int v, Color c, String note, {Filter? open}) => Expanded(
+    Widget tile(String name, int v, Color c, String note, {Filter? open, Widget? go}) => Expanded(
           child: Panel(
             padding: const EdgeInsets.all(14),
-            onTap: open == null ? null : () => openFiltered(context, open),
+            onTap: go != null ? () => context.go<void>(go) : (open == null ? null : () => openFiltered(context, open)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Container(width: 9, height: 9, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
@@ -55,7 +57,7 @@ class _InsightsPageState extends State<InsightsPage> {
                 Text(name, style: context.text.labelSmall),
               ]),
               const SizedBox(height: 5),
-              Amount(v, cents: false, style: context.text.titleLarge!.copyWith(fontFamily: 'Hanken')),
+              Amount(v, cents: false, style: context.text.titleLarge!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)),
               Text(note.isEmpty ? ' ' : note, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.labelSmall),
             ]),
           ),
@@ -64,6 +66,12 @@ class _InsightsPageState extends State<InsightsPage> {
     final slices = r.categories(_side);
     final parts = [for (final s in slices) Part(s.of.name, s.amount, h.palette[s.of.color], icon: iconOf(s.of.icon), id: s.of.id, count: s.count)];
     final notes = describe(r, before, today: m.now, money: (v) => m.money(v, cents: false));
+    // Money that came in has no river of its own: it is where the river begins.
+    final split = _side == Side.income && m.settings.split == 'river' ? 'donut' : m.settings.split;
+    final came = [for (final s in r.categories(Side.income)) Part(s.of.name, s.amount, h.palette[s.of.color], icon: iconOf(s.of.icon), id: s.of.id)];
+    final kept = r.totals.earned - r.totals.spent;
+    final from = [...partsOf(came, h, most: 4), if (kept < 0) Part('From before', -kept, h.soft)];
+    final to = [...partsOf(parts, h), if (kept > 0) Part('Kept', kept, h.good)];
     void openPart(Part p) => openFiltered(context, Filter(month: month, category: p.id));
     final parties = r.parties(_side).take(8).toList();
     final feeAccounts = r.feesByAccount();
@@ -77,11 +85,11 @@ class _InsightsPageState extends State<InsightsPage> {
         ]),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-          tile('Fees', r.totals.fees, h.fees, r.totals.spent == 0 ? '' : '${(r.totals.fees / r.totals.spent * 100).toStringAsFixed(1)}% of what went out', open: Filter(month: month, feesOnly: true)),
+          tile('Fees', r.totals.fees, h.fees, r.totals.spent == 0 ? '' : '${(r.totals.fees / r.totals.spent * 100).toStringAsFixed(1)}% of what went out', go: FeesPage(month: month)),
           tile(r.totals.net >= 0 ? 'Kept' : 'Overspent', r.totals.net.abs(), r.totals.net >= 0 ? h.good : h.bad, r.totals.earned == 0 ? '' : '${(r.totals.net.abs() / r.totals.earned * 100).round()}% of what came in'),
         ]),
         _DayPanel(r, before),
-        if (notes.isNotEmpty) ...[const Head('In words'), NoteList(notes)],
+        if (notes.isNotEmpty) ...[const Head('Your habits'), NoteList(notes)],
 
         Head('By category', padding: const EdgeInsets.fromLTRB(4, 26, 4, 10), trailing: Pick(dense: true, value: _side, options: const {Side.expense: 'Out', Side.income: 'In'}, onPick: (v) => setState(() => _side = v))),
         Panel(
@@ -92,20 +100,26 @@ class _InsightsPageState extends State<InsightsPage> {
                     alignment: Alignment.centerRight,
                     child: Pick(
                       dense: true,
-                      value: m.settings.split,
-                      options: const {'donut': (Icons.donut_large_rounded, 'Ring'), 'tiles': (Icons.dashboard_rounded, 'Tiles'), 'list': (Icons.format_list_bulleted_rounded, 'List')},
+                      value: split,
+                      options: {'donut': const (Icons.donut_large_rounded, 'Ring'), if (_side == Side.expense) 'river': const (Icons.water_rounded, 'River'), 'bubbles': const (Icons.bubble_chart_rounded, 'Bubbles'), 'tiles': const (Icons.dashboard_rounded, 'Tiles'), 'list': const (Icons.format_list_bulleted_rounded, 'List')},
                       onPick: (v) => m.save((s) => s.split = v),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  if (m.settings.split == 'donut') ...[
+                  Swap((split, _side), child: Column(children: [
+                  if (split == 'donut') ...[
                     Donut(parts: partsOf(parts, h), money: (v) => m.money(v, unit: false, cents: false), label: _side == Side.expense ? 'Out' : 'In'),
                     const SizedBox(height: 14),
                     Ranking(parts: partsOf(parts, h), money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart),
-                  ] else if (m.settings.split == 'tiles')
+                  ] else if (split == 'river')
+                    River(from: from, to: to, money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart)
+                  else if (split == 'bubbles')
+                    Bubbles(parts: partsOf(parts, h, most: 12), money: (v) => m.brief(v), onOpen: openPart)
+                  else if (split == 'tiles')
                     Tiles(parts: partsOf(parts, h, most: 9), money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart)
                   else
                     Ranking(parts: parts, money: (v) => m.money(v, unit: false, cents: false), onOpen: openPart),
+                  ])),
                 ]),
         ),
         if (parties.isNotEmpty) ...[
@@ -122,7 +136,7 @@ class _InsightsPageState extends State<InsightsPage> {
           ]),
         ],
 
-        Head('Habits', trailing: Pick(dense: true, value: _habit, options: const {'days': 'Weekday', 'hours': 'Hour'}, onPick: (v) => setState(() => _habit = v))),
+        Head('When you spend', trailing: Pick(dense: true, value: _habit, options: const {'days': 'Weekday', 'hours': 'Hour'}, onPick: (v) => setState(() => _habit = v))),
         Panel(
           child: _habit == 'days'
               ? Plot(
@@ -145,7 +159,7 @@ class _InsightsPageState extends State<InsightsPage> {
                 ),
         ),
 
-        const Head('What the banks took'),
+        Head('What the banks took', action: 'All fees', onAction: () => context.go<void>(FeesPage(month: month))),
         Panel(
           child: r.totals.fees == 0
               ? Text('No fees in ${month.name}.', style: context.text.bodyMedium)
@@ -231,10 +245,8 @@ class _DayPanel extends StatelessWidget {
         ),
       ),
       Panel(
-        child: AnimatedSwitcher(
-          duration: context.ms(250),
-          child: KeyedSubtree(
-            key: ValueKey(kind),
+        child: Swap(
+          kind,
             child: switch (kind) {
               'map' => DayMap(
                   start: r.month.start,
@@ -271,7 +283,6 @@ class _DayPanel extends StatelessWidget {
                   brief: brief,
                   onOpen: open),
             },
-          ),
         ),
       ),
     ]);

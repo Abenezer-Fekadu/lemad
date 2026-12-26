@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -44,12 +45,20 @@ object Notifier {
             .setAutoCancel(true)
             // On a locked screen it says that something happened, and not how much.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        (a["bank"] as String?)?.let { logo(context, it) }?.let(b::setLargeIcon)
         if (a["channel"] == "transactions") b.setGroup("transactions")
         try {
             NotificationManagerCompat.from(context).notify(id, b.build())
         } catch (e: SecurityException) {
             // Notifications are not allowed. The app shows the same.
         }
+    }
+
+    /// The logo that the app shows for the bank too, or null if there is none.
+    private fun logo(context: Context, bank: String) = try {
+        context.assets.open("flutter_assets/assets/banks/$bank.png").use(BitmapFactory::decodeStream)
+    } catch (e: java.io.IOException) {
+        null
     }
 
     fun cancel(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)

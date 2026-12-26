@@ -116,11 +116,13 @@ class Engine {
       putBank(bank);
     }
 
-    // What the reader knows not to be a transaction is not offered to the extractors, except those of the user.
+    // What the reader knows not to be a transaction, like a payment that failed, is not offered to the extractors, except
+    // those of the user. Where it only does not understand, one from the pack can know better.
+    final lost = reading is NotTransaction && const {'no movement', 'no amount'}.contains(reading.reason);
     final squeezed = text.replaceAll(' ', '').toLowerCase();
     Extractor? outdated;
     for (final e in of(bank.id)) {
-      if (reading is NotTransaction && e.origin != Origin.user) continue;
+      if (reading is NotTransaction && e.origin != Origin.user && !(lost && e.origin == Origin.pack)) continue;
       final p = e.parse(text, squeezed);
       if (p == null) continue;
       if (e.origin != Origin.user && reading is Reading && reading.confidence >= sure && _saysMore(reading.parsed, p)) {
@@ -132,7 +134,7 @@ class Engine {
     }
 
     if (reading is NotTransaction) {
-      final odd = const {'no movement', 'no amount'}.contains(reading.reason) && RegExp(r'\bbalance\b', caseSensitive: false).hasMatch(text);
+      final odd = lost && RegExp(r'\bbalance\b', caseSensitive: false).hasMatch(text);
       return Outcome(odd ? Status.review : Status.ignored, bank: bank, reason: reading.reason, newBank: found);
     }
     reading as Reading;

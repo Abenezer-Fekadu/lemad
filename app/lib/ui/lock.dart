@@ -281,11 +281,11 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             for (final row in const ['123', '456', '789'])
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: Row(children: [for (final d in row.split('')) key(Text(d, style: context.text.headlineSmall!.copyWith(fontFamily: 'Hanken')), () => _press(d), d)]),
+                child: Row(children: [for (final d in row.split('')) key(Text(d, style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)), () => _press(d), d)]),
               ),
             Row(children: [
               key(widget.onBiometric == null ? const SizedBox() : const Icon(Icons.fingerprint_rounded, size: 30), widget.onBiometric, 'Use fingerprint or face'),
-              key(Text('0', style: context.text.headlineSmall!.copyWith(fontFamily: 'Hanken')), () => _press('0'), '0'),
+              key(Text('0', style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)), () => _press('0'), '0'),
               key(const Icon(Icons.backspace_rounded, size: 22), _back, 'Delete'),
             ]),
           ]),

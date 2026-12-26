@@ -1,6 +1,7 @@
 export 'src/banks.dart';
 export 'src/calendar.dart';
 export 'src/categories.dart';
+export 'src/check.dart';
 export 'src/engine.dart';
 export 'src/extractor.dart';
 export 'src/importers.dart';

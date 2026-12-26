@@ -30,6 +30,13 @@ class Settings {
     autoExtractors = j['autoExtractors'] as bool? ?? autoExtractors;
     chart = j['chart'] as String? ?? chart;
     split = j['split'] as String? ?? split;
+    font = j['font'] as String? ?? font;
+    textSize = (j['textSize'] as num?)?.toDouble() ?? textSize;
+    bar = j['bar'] as String? ?? bar;
+    shareName = j['shareName'] as String?;
+    shareId = j['shareId'] as String?;
+    shareBudget = (j['shareBudget'] as num?)?.round();
+    shareCategories = (j['shareCategories'] as List?)?.cast<String>();
     budget = (j['budget'] as num?)?.round();
     final cards = (j['cards'] as List?)?.cast<String>();
     if (cards != null) {
@@ -40,7 +47,7 @@ class Settings {
     }
   }
 
-  static const allCards = ['flow', 'accounts', 'notes', 'budget', 'categories', 'recent'];
+  static const allCards = ['quick', 'flow', 'accounts', 'notes', 'budget', 'categories', 'recent'];
 
   bool onboarded = false, demo = false;
   Look look = Look.system;
@@ -62,6 +69,15 @@ class Settings {
   /// The charts that were looked at last.
   String chart = 'bars', split = 'donut';
   int? budget;
+
+  /// The typeface, the size of text against that of the device, and the bar at the bottom: glass, solid or colour.
+  String font = 'lemad', bar = 'glass';
+  double textSize = 1;
+
+  /// The budget that is kept with others: who this is, how much for a month, and which categories count. Null is all.
+  String? shareName, shareId;
+  int? shareBudget;
+  List<String>? shareCategories;
   List<String> cards = [...allCards];
 
   bool get locked => pin != null;
@@ -91,6 +107,13 @@ class Settings {
         'chart': chart,
         'split': split,
         if (budget != null) 'budget': budget,
+        'font': font,
+        'textSize': textSize,
+        'bar': bar,
+        if (shareName != null) 'shareName': shareName,
+        if (shareId != null) 'shareId': shareId,
+        if (shareBudget != null) 'shareBudget': shareBudget,
+        if (shareCategories != null) 'shareCategories': shareCategories,
         'cards': cards,
         'knownCards': allCards,
       };

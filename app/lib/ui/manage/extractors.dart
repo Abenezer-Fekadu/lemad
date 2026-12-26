@@ -6,6 +6,7 @@ import '../parts.dart';
 import '../theme.dart';
 import '../txns.dart';
 import 'messages.dart';
+import 'restart.dart';
 
 String originName(Origin o) => switch (o) { Origin.pack => 'Came with Lemad', Origin.learned => 'Written by Lemad', Origin.user => 'Made by you' };
 
@@ -375,11 +376,7 @@ class HistoryPage extends StatelessWidget {
       title: 'What changed',
       actions: [
         TextButton(
-          onPressed: () async {
-            if (!await context.sure('Read everything again?', 'The extractors Lemad wrote are forgotten and written anew from your messages. What you changed yourself stays.', 'Read again')) return;
-            await m.relearn();
-            if (context.mounted) context.say('All messages were read again.');
-          },
+          onPressed: () => context.go(const RestartPage()),
           child: const Text('Read again'),
         ),
       ],

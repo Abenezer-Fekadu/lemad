@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../../data/settings.dart';
+import '../bar.dart';
 import '../parts.dart';
 import '../theme.dart';
 
@@ -12,7 +13,7 @@ class AppearancePage extends StatelessWidget {
     final m = context.model, s = m.settings;
     return Page2(title: 'Look', children: [
       Pick(value: s.look, options: const {Look.system: 'Device', Look.light: 'Light', Look.dark: 'Dark', Look.black: 'Black'}, onPick: (v) => m.save((s) => s.look = v)),
-      const Head('Colour'),
+      const Head('Theme'),
       LayoutBuilder(builder: (context, box) {
         final w = (box.maxWidth - 20) / 3;
         return Wrap(spacing: 10, runSpacing: 10, children: [
@@ -43,6 +44,34 @@ class AppearancePage extends StatelessWidget {
             ),
         ]);
       }),
+      const Head('Typeface'),
+      Lines([
+        for (final MapEntry(key: k, value: f) in typefaces.entries)
+          Line(
+            title: f.name,
+            go: false,
+            last: k == typefaces.keys.last,
+            onTap: () => m.save((s) => s.font = k),
+            leading: SizedBox(width: 54, child: Text('Ag', style: TextStyle(fontFamily: f.title, fontSize: 27, height: 1.1, fontVariations: const [FontVariation.weight(640)], fontWeight: FontWeight.w600, color: context.hues.ink))),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('1,250.00', style: TextStyle(fontFamily: f.body, fontSize: 15, color: context.hues.soft, fontVariations: const [FontVariation.weight(500)], fontFeatures: const [FontFeature.tabularFigures()])),
+              const SizedBox(width: 10),
+              Icon(s.font == k ? Icons.check_circle_rounded : Icons.circle_outlined, color: s.font == k ? context.hues.accent : context.hues.line),
+            ]),
+          ),
+      ]),
+      const Head('Size of text'),
+      Pick(value: s.textSize, options: {.9: 'Small', 1.0: 'Normal', 1.12: 'Large', 1.25: 'Larger'}, onPick: (v) => m.save((s) => s.textSize = v)),
+      const Head('Bar below'),
+      Pick(value: s.bar, options: const {'glass': 'Glass', 'solid': 'Solid', 'colour': 'Colour'}, onPick: (v) => m.save((s) => s.bar = v)),
+      const SizedBox(height: 4),
+      IgnorePointer(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: FloatingBar(tab: 1, onTab: (_) {}, small: false, style: s.bar, items: [for (final (i, n) in const [(Icons.home_rounded, 'Home'), (Icons.receipt_long_rounded, 'Activity'), (Icons.insights_rounded, 'Insights'), (Icons.tune_rounded, 'Manage')]) BarItem(i, n, () {})]),
+        ),
+      ),
       const Head('Calendar'),
       Pick(value: s.calendar, options: const {CalendarKind.gregorian: 'Gregorian', CalendarKind.ethiopian: 'Ethiopian'}, onPick: (v) => m.save((s) => s.calendar = v)),
       Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('Today is ${dayLabel(m.now, s.calendar, year: true)}. Months, budgets and charts follow it.', style: context.text.bodySmall)),
@@ -70,6 +99,7 @@ class AppearancePage extends StatelessWidget {
 }
 
 const _cards = {
+  'quick': ('Shortcuts', Icons.apps_rounded),
   'flow': ('In and out', Icons.bar_chart_rounded),
   'accounts': ('Accounts', Icons.account_balance_wallet_rounded),
   'notes': ('What the month looks like', Icons.notes_rounded),

@@ -8,6 +8,7 @@ import 'package:lemad_engine/lemad_engine.dart';
 import '../platform/native.dart';
 import 'pin.dart';
 import 'settings.dart';
+import 'together.dart';
 import 'store.dart';
 import 'store_memory.dart';
 
@@ -91,6 +92,17 @@ class Event {
 }
 
 /// How far a scan is, and what it found.
+/// What came of reading everything anew.
+class Redo {
+  const Redo({required this.messages, required this.found, required this.before, required this.after, required this.open, required this.formats});
+
+  /// How many were read, how many of them the app did not have, and the transactions before and after.
+  final int messages, found, before, after;
+
+  /// How many are still to look at, and how many extractors there are now.
+  final int open, formats;
+}
+
 class Scan {
   int done = 0, total = 0, transactions = 0, ignored = 0, review = 0, learned = 0;
   final banks = <String, int>{};
@@ -133,13 +145,26 @@ class AppModel extends ChangeNotifier {
   Future<void> load() async {
     final meta = await _store.all(C.meta);
     settings = Settings(meta['settings']);
+    people = [];
+    for (final p in (meta['people']?['all'] as List?) ?? const []) {
+      try {
+        people.add(Person.fromJson((p as Map).cast()));
+      } on Object {
+        // One that cannot be read is left out.
+      }
+    }
     _wrong = (meta['lock']?['wrong'] as num? ?? 0).round();
     lockedUntil = DateTime.fromMillisecondsSinceEpoch((meta['lock']?['until'] as num? ?? 0).round());
-    var pack = Pack.fromJson((jsonDecode(await rootBundle.loadString('assets/pack.json')) as Map).cast());
+    _pack = (jsonDecode(await rootBundle.loadString('assets/pack.json')) as Map).cast();
+    var pack = Pack.fromJson(_pack);
     if (meta['pack'] case final Doc saved) {
       try {
         final p = Pack.fromJson(saved);
-        if (p.version > pack.version) pack = p;
+        // What was fetched last also counts at the same version: a format can be put right without a new number.
+        if (p.version >= pack.version) {
+          pack = p;
+          _pack = saved;
+        }
       } on Object {
         // The one that came with the app does.
       }
@@ -405,7 +430,7 @@ class AppModel extends ChangeNotifier {
     if (settings.notifyTransactions) {
       for (final t in ledger.txns.where((t) => ids.contains(t.id))) {
         final (title, body) = describeTxn(t);
-        await n.notify(id: _id(t.id), channel: 'transactions', title: title, body: body, payload: 'txn:${t.id}');
+        await n.notify(id: _id(t.id), channel: 'transactions', title: title, body: body, payload: 'txn:${t.id}', bank: t.account.bank.id);
       }
     }
     if (settings.notifyFormats) {
@@ -618,15 +643,95 @@ class AppModel extends ChangeNotifier {
   /// A pack from GitHub. True if it was newer.
   Future<bool> usePack(Doc json) => _inTurn(() async {
         final p = Pack.fromJson(json);
-        if (p.version <= packVersion || p.banks.isEmpty || p.extractors.isEmpty) return false;
+        if (p.version < packVersion || p.banks.isEmpty || p.extractors.isEmpty) return false;
+        if (jsonEncode(_pack) == jsonEncode(json)) return false;
+        final old = Pack.fromJson(_pack), known = {for (final e in old.extractors) (e.key, e.format)};
+        final fresh = p.extractors.where((e) => !known.contains((e.key, e.format))).length;
         await _store.put(C.meta, {'pack': json, 'packVersion': {'version': p.version}});
         packVersion = p.version;
+        _pack = json;
         await _useEngine(p);
         await _readAgain((_) => true);
-        await _addEvents([Event(now, 'pack', 'Extractors were updated', 'Version ${p.version} knows ${p.extractors.length} formats of ${p.banks.length} banks.')]);
+        await _addEvents([Event(now, 'pack', 'Extractors were updated', '${fresh == 0 ? '' : '$fresh new or changed. '}Lemad now knows ${p.extractors.length} formats of ${p.banks.length} banks.')]);
         _rebuild();
         return true;
       });
+
+  /// What the pack in use was read from.
+  Doc _pack = const {};
+
+  /// The extractors that this phone wrote or was taught, and that others could use.
+  List<Extractor> get own => engine.extractors.where((e) => e.origin != Origin.pack && e.enabled).toList();
+
+  /// The pack with some of the own extractors in it, as the text of app/assets/pack.json.
+  String packWith(Set<String> keys) {
+    final json = {..._pack};
+    final add = own.where((e) => keys.contains(e.key)).toList();
+    final banks = [...(json['banks'] as List).cast<Map<Object?, Object?>>()];
+    for (final id in {for (final e in add) e.bank}) {
+      final b = engine.bank(id);
+      if (b != null && !banks.any((x) => x['id'] == id)) banks.add(b.toJson());
+    }
+    final all = [
+      for (final e in (json['extractors'] as List).cast<Map<Object?, Object?>>())
+        if (!add.any((a) => a.id == e['id'] && a.bank == e['bank'] && a.version == e['version'])) e,
+      for (final e in add) {'id': e.id, 'bank': e.bank, 'version': e.version, 'flow': e.flow.name, if (e.kind != null) 'kind': e.kind!.name, 'format': e.format},
+    ];
+    json
+      ..['version'] = (json['version'] as num).round() + (add.isEmpty ? 0 : 1)
+      ..['banks'] = banks
+      ..['extractors'] = all;
+    return '${const JsonEncoder.withIndent('  ').convert(json)}\n';
+  }
+
+  /// Begins with reading anew: every message on the phone, also those that were passed over, and with [forget]
+  /// without the extractors that the app wrote. What the user changed stays.
+  Future<Redo> startOver({bool forget = true}) async {
+    final before = ledger.txns.length, had = messages.length;
+    if (forget) {
+      await relearn();
+    } else {
+      await _inTurn(() async {
+        await _readAgain((_) => true);
+        _rebuild();
+      });
+    }
+    await catchUp(everything: true, show: true);
+    return Redo(messages: messages.values.where((m) => !m.manual).length, found: messages.length - had, before: before, after: ledger.txns.length, open: toReview.length, formats: engine.extractors.length);
+  }
+
+  // ---- checking
+
+  List<Failed> get failures => [
+        for (final m in messages.values)
+          if (m.reason == 'failed' && m.status != Status.transaction) Failed(m.id, m.body, m.date),
+      ]..sort((a, b) => b.date.compareTo(a.date));
+
+  List<Checked> check(String query) => checkPayment(query, ledger.txns, failures);
+
+  // ---- a budget with others
+
+  List<Person> people = [];
+
+  bool shares(Category c) => settings.shareCategories?.contains(c.id) ?? true;
+
+  /// What this phone tells the others.
+  Person get myself => Person.of(ledger.txns, id: settings.shareId ?? '', name: settings.shareName ?? '', now: now, shares: shares);
+
+  Future<void> putPerson(Person p) async {
+    if (p.id == settings.shareId) throw const FormatException('This is your own code. Send it to the others, and take theirs in here.');
+    final old = people.where((x) => x.id == p.id).firstOrNull;
+    if (old != null && old.sent.isAfter(p.sent)) throw FormatException('You already have something newer from ${old.name}.');
+    await _putPeople([...people.where((x) => x.id != p.id), p]);
+  }
+
+  Future<void> removePerson(Person p) => _putPeople(people.where((x) => x.id != p.id).toList());
+
+  Future<void> _putPeople(List<Person> l) async {
+    people = l..sort((a, b) => a.name.compareTo(b.name));
+    await _store.put(C.meta, {'people': {'all': [for (final p in people) p.toJson()]}});
+    notifyListeners();
+  }
 
   // ---- the lock
 

@@ -13,8 +13,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['Hanken Grotesk'], await rootBundle.loadString('assets/fonts/HankenGrotesk-OFL.txt'));
-    yield LicenseEntryWithLineBreaks(['Bricolage Grotesque'], await rootBundle.loadString('assets/fonts/BricolageGrotesque-OFL.txt'));
+    const fonts = {'Hanken Grotesk': 'HankenGrotesk', 'Bricolage Grotesque': 'BricolageGrotesque', 'Nunito': 'Nunito', 'Fraunces': 'Fraunces', 'Space Grotesk': 'SpaceGrotesk', 'Sora': 'Sora'};
+    for (final MapEntry(key: name, value: file) in fonts.entries) {
+      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/$file-OFL.txt'));
+    }
   });
   final model = await AppModel.open();
   runApp(LemadApp(model: model, updates: Updates()));

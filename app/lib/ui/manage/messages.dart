@@ -6,6 +6,7 @@ import '../parts.dart';
 import '../theme.dart';
 import '../txns.dart';
 import 'extractors.dart';
+import 'restart.dart';
 
 const _reasons = {
   'bank off': 'Its bank is turned off.',
@@ -114,7 +115,7 @@ class ReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = context.model.toReview;
-    return Page2(title: 'To look at', lead: list.isEmpty ? null : 'These came from a bank and may be transactions. Say what they are, and Lemad knows the next ones by itself.', children: [
+    return Page2(title: 'To look at', actions: [TextButton(onPressed: () => context.go(const RestartPage()), child: const Text('Read again'))], lead: list.isEmpty ? null : 'These came from a bank and may be transactions. Say what they are, and Lemad knows the next ones by itself.', children: [
       if (list.isEmpty) const Empty(Icons.done_all_rounded, 'All clear', 'Every message was understood.') else Lines([for (final x in list) MsgTile(x, last: x == list.last)]),
     ]);
   }

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
+import 'web_none.dart' if (dart.library.js_interop) 'web_open.dart' as web;
+
 /// What the app needs of the device. On the web there is none of it, and each question is answered with no.
 class Native {
   Native._();
@@ -58,12 +60,15 @@ class Native {
           RawMessage(sender: m['sender'] as String, body: m['body'] as String, date: DateTime.fromMillisecondsSinceEpoch(m['date'] as int)),
       ];
 
-  Future<void> notify({required int id, required String channel, required String title, required String body, String? payload}) =>
-      _ask<void>('notify', {'id': id, 'channel': channel, 'title': title, 'body': body, 'payload': payload});
+  Future<void> notify({required int id, required String channel, required String title, required String body, String? payload, String? bank}) =>
+      _ask<void>('notify', {'id': id, 'channel': channel, 'title': title, 'body': body, 'payload': payload, 'bank': bank});
   Future<void> schedule({required bool on, required int minute}) => _ask<void>('schedule', {'on': on, 'minute': minute});
   Future<void> secure(bool on) async => android ? _ask<void>('secure', on) : null;
   Future<void> appSettings() => _ask<bool>('appSettings');
-  Future<bool> open(String url) async => await _ask<bool>('open', url) ?? false;
+  Future<bool> open(String url) async => kIsWeb ? web.open(url) : await _ask<bool>('open', url) ?? false;
+
+  /// False where there is nothing to share with.
+  Future<bool> share(String text) async => android ? await _ask<bool>('share', text) ?? false : false;
   Future<bool> canInstall() async => await _ask<bool>('canInstall') ?? false;
   Future<void> askInstall() => _ask<bool>('askInstall');
   Future<void> install(String path) => _ask<bool>('install', path);

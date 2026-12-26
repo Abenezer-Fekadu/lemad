@@ -5,6 +5,8 @@ import 'package:lemad_engine/lemad_engine.dart';
 import '../data/model.dart';
 import 'manage/messages.dart';
 import 'manage/categories.dart';
+import 'check.dart';
+import '../platform/native.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -36,8 +38,8 @@ class TxnTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: h.line))),
           child: Row(children: [
-            t.own ? Badge2(Icons.swap_horiz_rounded, h.soft) : CategoryBadge(t.category),
-            const SizedBox(width: 13),
+            WithBank(t.account.bank, color: m.colorOf(t.account), child: t.own ? Badge2(Icons.swap_horiz_rounded, h.soft) : CategoryBadge(t.category)),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium!.w(560)),
@@ -96,8 +98,8 @@ class _TxnSheet extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        CategoryBadge(t.category, size: 50),
-        const SizedBox(width: 14),
+        WithBank(t.account.bank, color: m.colorOf(t.account), child: CategoryBadge(t.category, size: 50)),
+        const SizedBox(width: 17),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t.title, style: context.text.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -189,6 +191,8 @@ class _TxnSheet extends StatelessWidget {
           decoration: BoxDecoration(color: h.raised, borderRadius: BorderRadius.circular(16)),
           child: SelectableText(msg.body, style: context.text.bodyMedium),
         ),
+        if (receiptOf(msg.body) case final link?)
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => Native.instance.open(link), icon: const Icon(Icons.receipt_rounded, size: 18), label: const Text('Receipt of the bank'))),
         const SizedBox(height: 4),
         Row(children: [
           Expanded(

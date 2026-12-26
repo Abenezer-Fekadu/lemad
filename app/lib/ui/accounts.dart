@@ -4,6 +4,7 @@ import 'package:lemad_engine/lemad_engine.dart';
 import '../data/model.dart';
 import 'activity.dart';
 import 'charts.dart';
+import 'icons.dart';
 import 'parts.dart';
 import 'theme.dart';
 import 'txns.dart';
@@ -107,8 +108,10 @@ class AccountPage extends StatelessWidget {
     Widget sum(String name, int v) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, style: context.text.labelSmall), Amount(v, cents: false, style: context.text.titleMedium)]),
         );
+    final cats = MonthReport(m.thisMonth, a.txns).categories(Side.expense);
     return Page2(
       title: m.nameOf(a),
+      actions: [IconButton(tooltip: 'Search in this account', icon: const Icon(Icons.search_rounded), onPressed: () => openFiltered(context, Filter(account: id)))],
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -144,6 +147,16 @@ class AccountPage extends StatelessWidget {
             Row(spacing: 12, children: [sum('In', t.earned), sum('Out', t.spent), sum('Fees', t.fees)]),
           ]),
         ),
+        if (cats.isNotEmpty) ...[
+          Head('By category', trailing: Text(m.thisMonth.name, style: context.text.bodySmall)),
+          Panel(
+            child: Ranking(
+              parts: [for (final s in cats) Part(s.of.name, s.amount, h.palette[s.of.color], icon: iconOf(s.of.icon), id: s.of.id, count: s.count)],
+              money: (v) => m.money(v, unit: false, cents: false),
+              onOpen: (p) => openFiltered(context, Filter(account: id, month: m.thisMonth, category: p.id)),
+            ),
+          ),
+        ],
         Head('Transactions', action: 'All ${a.txns.length}', onAction: () => openFiltered(context, Filter(account: id))),
         Lines([for (final x in recent) TxnTile(x, showDay: true, last: x == recent.last)]),
         const Head('This account'),
