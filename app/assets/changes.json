@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.1",
+    "date": "2026-12-26",
+    "changes": [
+      "Installs on phones that called the first version an invalid package",
+      "Half the size to download"
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-12-26",
     "changes": [

@@ -35,7 +35,16 @@ android {
             storePassword = System.getenv("LEMAD_KEYSTORE_PASSWORD")
             keyAlias = System.getenv("LEMAD_KEY_ALIAS") ?: "lemad"
             keyPassword = System.getenv("LEMAD_KEYSTORE_PASSWORD")
+            // Some phones have an installer of their own that calls a package invalid without the oldest of these.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
+    }
+
+    // Half the download, which matters on a slow connection.
+    packaging {
+        jniLibs.useLegacyPackaging = true
     }
 
     buildTypes {
