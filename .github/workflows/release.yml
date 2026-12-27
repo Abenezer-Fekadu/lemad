@@ -24,11 +24,13 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       release: ${{ steps.plan.outputs.release }}
       ios: ${{ steps.plan.outputs.ios }}
+      vercel: ${{ steps.plan.outputs.vercel }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' }}
           HAS_KEY: ${{ secrets.LEMAD_KEYSTORE_BASE64 != '' && secrets.LEMAD_KEYSTORE_PASSWORD != '' }}
         run: |
           full=$(sed -n 's/^version: *//p' app/pubspec.yaml)
@@ -43,7 +45,7 @@ jobs:
             ios=false
             echo "::warning::There is no signing key yet, so version $version was not released. Add the secrets LEMAD_KEYSTORE_BASE64 and LEMAD_KEYSTORE_PASSWORD, and run this again."
           fi
-          { echo "version=$version"; echo "build=${full##*+}"; echo "release=$release"; echo "ios=$ios"; } >> "$GITHUB_OUTPUT"
+          { echo "version=$version"; echo "build=${full##*+}"; echo "release=$release"; echo "ios=$ios"; echo "vercel=$HAS_VERCEL"; } >> "$GITHUB_OUTPUT"
 
   test:
     runs-on: ubuntu-latest
@@ -175,6 +177,16 @@ jobs:
           flutter build web --release --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/" --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
           # The list that AltStore and SideStore look at for new versions.
           python3 ../tool/altstore.py "$GITHUB_REPOSITORY" > build/web/altstore.json
+      # The same site for Vercel, where it is at the root of its address.
+      - run: |
+          cp -r app/build/web "$RUNNER_TEMP/lemad"
+          sed -i 's|<base href="[^"]*">|<base href="/">|' "$RUNNER_TEMP/lemad/index.html"
+          grep -q '<base href="/">' "$RUNNER_TEMP/lemad/index.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/lemad
+          retention-days: 5
       - uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -184,3 +196,24 @@ jobs:
           path: app/build/web
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Only when there is a secret VERCEL_TOKEN. The first run makes the project "lemad" in that account.
+  vercel:
+    needs: [plan, web]
+    if: ${{ !cancelled() && needs.web.result == 'success' && needs.plan.outputs.vercel == 'true' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: 1
+      CI: 1
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: lemad
+      - shell: bash
+        run: |
+          npx --yes vercel@69.10.0 deploy lemad --prod --yes --project lemad --create-if-missing --token "$VERCEL_TOKEN" | tee deployed.txt
+          url=$(grep -oE 'https://[a-z0-9.-]+\.vercel\.app' deployed.txt | tail -1)
+          npx --yes vercel@69.10.0 inspect "$url" --token "$VERCEL_TOKEN" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
