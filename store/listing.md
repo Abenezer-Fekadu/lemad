@@ -9,8 +9,8 @@ Google Play has no listing in Afaan Oromo or Tigrinya. The app itself speaks bot
 - Website: https://lemad.vercel.app
 - Privacy policy: https://lemad.vercel.app/privacy.html
 - App icon: `images/icon.png`
-- Feature graphic: `images/banner.png`
-- Phone screenshots: `images/en-1.jpg` to `en-6.jpg`, and `am-1.jpg` to `am-6.jpg` for Amharic
+- Feature graphic: `images/banner-en.png`, and `banner-am.png` for Amharic
+- Phone screenshots: `images/en-1.jpg` to `en-8.jpg`, and `am-1.jpg` to `am-8.jpg` for Amharic. The amounts in them are made up
 
 ## English (en-US, the main one)
 

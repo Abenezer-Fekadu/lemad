@@ -13,6 +13,9 @@ def mark(draw, c, unit, color):
             d = ((20 - ring * 5) + math.sin(9 * a + ring * math.pi) * (3.2 - ring * .7)) * unit
             pts.append((c + math.cos(a) * d, c + math.sin(a) * d))
         draw.line(pts, fill=color, width=max(1, round(2 * unit)), joint='curve')
+        # The line alone has cracks where it bends.
+        for x, y in pts:
+            draw.ellipse((x - unit, y - unit, x + unit, y + unit), fill=color)
     r = 3 * unit
     draw.ellipse((c - r, c - r, c + r, c + r), fill=color)
 
