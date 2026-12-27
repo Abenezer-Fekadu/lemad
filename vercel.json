@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "bash tool/vercel.sh",
+  "outputDirectory": "app/build/web",
+  "rewrites": [
+    { "source": "/altstore.json", "destination": "https://abenezer-fekadu.github.io/lemad/altstore.json" }
+  ]
+}
