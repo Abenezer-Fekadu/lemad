@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b4033">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="canonical" href="https://lemad.vercel.app/">
+  <title>Lemad has moved</title>
+  <script>
+    // Whoever has nothing here goes straight on.
+    const to = 'https://lemad.vercel.app/';
+    if (indexedDB.databases) indexedDB.databases().then((all) => { if (!all.some((d) => d.name === 'lemad')) location.replace(to); }).catch(() => {});
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; background: linear-gradient(160deg, #093b2d, #10694e); color: #f4f8f5; font: 17px/1.55 system-ui, sans-serif; }
+    main { width: 100%; max-width: 27rem; }
+    img { width: 72px; height: 72px; border-radius: 18px; display: block; }
+    h1 { font-size: 2.1rem; line-height: 1.15; letter-spacing: -.02em; margin: 22px 0 8px; }
+    h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    p { margin: 0 0 20px; }
+    .card { background: #ffffff17; border-radius: 22px; padding: 20px; margin-top: 28px; }
+    ol { margin: 0 0 18px; padding-left: 1.25em; }
+    li { margin-bottom: 7px; }
+    a.go { display: block; text-align: center; text-decoration: none; font-weight: 650; padding: 15px; border-radius: 17px; background: #f4f8f5; color: #0b4033; }
+    a.old { background: none; color: inherit; border: 1.5px solid #ffffff66; }
+    a:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1>Lemad has moved</h1>
+  <p>The web app is now at <b>lemad.vercel.app</b>.</p>
+  <a class="go" href="https://lemad.vercel.app/">Open Lemad</a>
+  <div class="card">
+    <h2>Take your data with you</h2>
+    <ol>
+      <li>Open the old app here.</li>
+      <li>Go to Manage, Your data, and tap Back up.</li>
+      <li>In the new app, go to Manage, Your data, Open a file, and choose that backup.</li>
+    </ol>
+    <a class="go old" href="old/">Open the old app</a>
+  </div>
+</main>
+</body>
+</html>

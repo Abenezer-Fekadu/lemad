@@ -5,7 +5,7 @@ import sys
 
 repo = sys.argv[1]
 owner, name = repo.split('/')
-site = f'https://{owner.lower()}.github.io/{name}'
+site = 'https://lemad.vercel.app'
 releases = json.loads(subprocess.run(['gh', 'api', f'repos/{repo}/releases?per_page=20'], capture_output=True, check=True, text=True).stdout)
 versions = []
 for r in releases:

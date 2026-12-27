@@ -17,7 +17,7 @@ const version = String.fromEnvironment('LEMAD_VERSION', defaultValue: '1.0.0');
 const play = String.fromEnvironment('LEMAD_STORE') == 'play';
 
 /// Google Play wants it in the app and on a page.
-const privacyPage = 'https://abenezer-fekadu.github.io/lemad/privacy.html';
+const privacyPage = 'https://lemad.vercel.app/privacy.html';
 
 enum UpdateState { idle, checking, none, available, downloading, ready, failed }
 

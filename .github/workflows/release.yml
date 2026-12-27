@@ -2,7 +2,7 @@ name: Release
 
 # A new version in app/pubspec.yaml makes a release: a signed APK for Android and an IPA for iPhones.
 # The bundle for Google Play is made with it, and kept under the run for whoever uploads it there.
-# Every push also updates the web app.
+# The web app is on Vercel, which builds it from every push by itself: see vercel.json.
 # GitHub sometimes has no Mac free, and then the IPA is missing. Running this by hand builds it for the newest release.
 on:
   push:
@@ -150,7 +150,9 @@ jobs:
           python3 tool/notes.py "$VERSION" > notes.md
           gh release create "v$VERSION" files/* --title "Lemad $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
 
-  web:
+  # The old address of the web app: says where it is now, and keeps the old one for whoever still has data in it.
+  # The list for AltStore is made here too, and Vercel passes it on.
+  pages:
     needs: [plan, test, publish]
     if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
@@ -172,15 +174,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flutter build web --release --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/" --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
+          flutter build web --release --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/old/" --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
+          cp -r ../site build/site
+          cp -r build/web build/site/old
+          cp web/favicon.png build/site/favicon.png
+          cp web/icons/Icon-512.png build/site/icon.png
           # The list that AltStore and SideStore look at for new versions.
-          python3 ../tool/altstore.py "$GITHUB_REPOSITORY" > build/web/altstore.json
+          python3 ../tool/altstore.py "$GITHUB_REPOSITORY" > build/site/altstore.json
       - uses: actions/configure-pages@v5
         with:
           enablement: true
         continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app/build/web
+          path: app/build/site
       - id: deploy
         uses: actions/deploy-pages@v4

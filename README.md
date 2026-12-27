@@ -38,8 +38,8 @@ Lemad is not on the App Store, and Apple lets no app read messages. Both have a 
 
 **The app**, one of two ways:
 
-- **On the home screen.** Open `https://abenezer-fekadu.github.io/lemad/` in Safari, tap Share and choose Add to Home Screen. It opens like an app, works without a connection, and is always the newest version. This needs nothing else.
-- **As a real app**, with notifications and Face ID. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) and add the source `https://abenezer-fekadu.github.io/lemad/altstore.json`. They sign the app with your own Apple account, and renew it every seven days.
+- **On the home screen.** Open `https://lemad.vercel.app/` in Safari, tap Share and choose Add to Home Screen. It opens like an app, works without a connection, and is always the newest version. This needs nothing else.
+- **As a real app**, with notifications and Face ID. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) and add the source `https://lemad.vercel.app/altstore.json`. They sign the app with your own Apple account, and renew it every seven days.
 
 **The messages**: the Shortcuts app of the iPhone may see them. An automation passes on each message that contains "ETB", or collects them in a file that you open now and then. The steps are in the app under Manage, *Messages by themselves*, or on the web under Your data, *From an iPhone*. Older messages can be pasted.
 
@@ -49,7 +49,7 @@ The same page works in any browser, on any computer. Paste messages, open a back
 
 ## Privacy
 
-There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors. The whole [privacy policy](https://abenezer-fekadu.github.io/lemad/privacy.html).
+There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors. The whole [privacy policy](https://lemad.vercel.app/privacy.html).
 
 The PIN keeps others out of the app. The data on the device is protected by the device itself, and backups are not encrypted, so keep them somewhere safe.
 
@@ -98,12 +98,14 @@ flutter test
 
 ### Release
 
-Raise `version` in `app/pubspec.yaml` (both parts: `1.1.0+2`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, publishes them, and updates the web app.
+Raise `version` in `app/pubspec.yaml` (both parts: `1.1.2+5`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
+
+The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 
 The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
 
 ```sh
-flutter build appbundle --release --dart-define=LEMAD_VERSION=1.1.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
+flutter build appbundle --release --dart-define=LEMAD_VERSION=1.1.1 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
 ```
 
 The texts, pictures and answers for the store are in `store`.

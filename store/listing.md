@@ -6,8 +6,8 @@ Google Play has no listing in Afaan Oromo or Tigrinya. The app itself speaks bot
 - Category: Finance
 - Tags: Budgeting, Personal finance, or the nearest that Play Console offers
 - Email: the address you want people to write to. It is public.
-- Website: https://github.com/Abenezer-Fekadu/lemad
-- Privacy policy: https://abenezer-fekadu.github.io/lemad/privacy.html
+- Website: https://lemad.vercel.app
+- Privacy policy: https://lemad.vercel.app/privacy.html
 - App icon: `images/icon.png`
 - Feature graphic: `images/banner.png`
 - Phone screenshots: `images/en-1.jpg` to `en-6.jpg`, and `am-1.jpg` to `am-6.jpg` for Amharic

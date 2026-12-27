@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-27",
+    "changes": [
+      "The web app and the privacy policy have a new address: lemad.vercel.app"
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-27",
     "changes": [
