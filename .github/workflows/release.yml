@@ -97,8 +97,8 @@ jobs:
   ios:
     needs: [plan, test]
     if: needs.plan.outputs.ios == 'true'
-    # There are other Macs for the second try, as the usual ones may still be taken.
-    runs-on: ${{ needs.plan.outputs.release == 'true' && 'macos-latest' || 'macos-15-intel' }}
+    # The Macs of macos-latest were often all taken, and then there was no IPA. These are Intel ones, which GitHub may retire one day.
+    runs-on: macos-15-intel
     continue-on-error: true
     outputs:
       built: ${{ steps.build.outputs.built }}
