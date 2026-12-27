@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:lemad_engine/lemad_engine.dart' show tr;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,62 +30,79 @@ class _SecurityPageState extends State<SecurityPage> {
     final pin = await context.go<String>(const NewPinPage());
     if (pin == null) return;
     final salt = newSalt();
-    await m.save((s) => s
-      ..salt = salt
-      ..pin = hashPin(pin, salt));
+    await m.save(
+      (s) => s
+        ..salt = salt
+        ..pin = hashPin(pin, salt),
+    );
     await Native.instance.secure(m.settings.secure);
-    if (mounted) context.say('Lemad is locked with this PIN.');
+    if (mounted) context.say(tr('Lemad is locked with this PIN.'));
   }
 
   @override
   Widget build(BuildContext context) {
     final m = context.model, s = m.settings;
-    const waits = {0: 'At once', 30: '30 seconds', 60: '1 minute', 300: '5 minutes'};
-    return Page2(title: 'Lock', lead: 'With a PIN, nobody who borrows this device can see your money. If you forget it, the only way in is to install Lemad again and restore a backup.', children: [
-      Lines([
-        Toggle(
-            title: 'Lock with a PIN',
+    final waits = {0: tr('At once'), 30: tr('30 seconds'), 60: tr('1 minute'), 300: tr('5 minutes')};
+    return Page2(
+      title: tr('Lock'),
+      lead: tr(
+        'With a PIN, nobody who borrows this device can see your money. If you forget it, the only way in is to install Lemad again and restore a backup.',
+      ),
+      children: [
+        Lines([
+          Toggle(
+            title: tr('Lock with a PIN'),
             icon: Icons.lock_rounded,
             on: s.locked,
             last: !s.locked,
             onChange: (v) async {
               if (v) return _new();
-              await m.save((s) => s
-                ..pin = null
-                ..salt = null
-                ..biometric = false);
+              await m.save(
+                (s) => s
+                  ..pin = null
+                  ..salt = null
+                  ..biometric = false,
+              );
               await Native.instance.secure(false);
-            }),
-        if (s.locked) ...[
-          Line(title: 'Change the PIN', icon: Icons.pin_rounded, onTap: _new, last: !_finger && !Native.android),
-          if (_finger)
-            Toggle(
-                title: 'Fingerprint or face',
+            },
+          ),
+          if (s.locked) ...[
+            Line(title: tr('Change the PIN'), icon: Icons.pin_rounded, onTap: _new, last: !_finger && !Native.android),
+            if (_finger)
+              Toggle(
+                title: tr('Fingerprint or face'),
                 icon: Icons.fingerprint_rounded,
                 on: s.biometric,
                 last: !Native.android,
                 onChange: (v) async {
-                  if (v && !await askBiometrics('Use this to open Lemad')) return;
+                  if (v && !await askBiometrics(tr('Use this to open Lemad'))) return;
                   await m.save((s) => s.biometric = v);
-                }),
-          if (Native.android)
-            Toggle(
-                title: 'Hide from screenshots',
-                text: 'And from the overview of open apps',
+                },
+              ),
+            if (Native.android)
+              Toggle(
+                title: tr('Hide from screenshots'),
+                text: tr('And from the overview of open apps'),
                 icon: Icons.screenshot_rounded,
                 on: s.secure,
                 last: true,
                 onChange: (v) async {
                   await m.save((s) => s.secure = v);
                   await Native.instance.secure(v);
-                }),
+                },
+              ),
+          ],
+        ]),
+        if (s.locked) ...[
+          Head(tr('Lock after leaving')),
+          Pick(
+            value: waits.containsKey(s.lockAfter) ? s.lockAfter : 30,
+            options: waits,
+            onPick: (v) => m.save((s) => s.lockAfter = v),
+          ),
         ],
-      ]),
-      if (s.locked) ...[
-        const Head('Lock after leaving'),
-        Pick(value: waits.containsKey(s.lockAfter) ? s.lockAfter : 30, options: waits, onPick: (v) => m.save((s) => s.lockAfter = v)),
       ],
-    ]);
+    );
   }
 }
 
@@ -120,54 +138,88 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
   Widget build(BuildContext context) {
     final m = context.model, s = m.settings;
     final at = '${'${s.dailyMinute ~/ 60}'.padLeft(2, '0')}:${'${s.dailyMinute % 60}'.padLeft(2, '0')}';
-    return Page2(title: 'Notifications', children: [
-      if (!_allowed) ...[
-        Lines([
-          Line(
+    return Page2(
+      title: tr('Notifications'),
+      children: [
+        if (!_allowed) ...[
+          Lines([
+            Line(
               icon: Icons.notifications_off_rounded,
-              title: 'Notifications are off',
-              text: 'Tap to allow them.',
+              title: tr('Notifications are off'),
+              text: tr('Tap to allow them.'),
               last: true,
               onTap: () async {
                 if (!await Native.instance.askNotify()) await Native.instance.appSettings();
                 await _look();
-              }),
-        ]),
-        const SizedBox(height: 14),
-      ],
-      Lines([
-        Toggle(title: 'Each transaction', text: 'What was read, as soon as the message comes', on: s.notifyTransactions, onChange: (v) => m.save((s) => s.notifyTransactions = v)),
-        Toggle(
-            title: 'The day in one line',
-            text: 'What came in, what went out, and the fees',
+              },
+            ),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        Lines([
+          Toggle(
+            title: tr('Each transaction'),
+            text: tr('What was read, as soon as the message comes'),
+            on: s.notifyTransactions,
+            onChange: (v) => m.save((s) => s.notifyTransactions = v),
+          ),
+          Toggle(
+            title: tr('The day in one line'),
+            text: tr('What came in, what went out, and the fees'),
             on: s.notifyDaily,
             onChange: (v) async {
               await m.save((s) => s.notifyDaily = v);
               await m.applySchedule();
-            }),
-        if (s.notifyDaily)
-          Line(
-              title: 'At',
+            },
+          ),
+          if (s.notifyDaily)
+            Line(
+              title: tr('At'),
               value: at,
               onTap: () async {
-                final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: s.dailyMinute ~/ 60, minute: s.dailyMinute % 60));
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay(hour: s.dailyMinute ~/ 60, minute: s.dailyMinute % 60),
+                );
                 if (t == null) return;
                 await m.save((s) => s.dailyMinute = t.hour * 60 + t.minute);
                 await m.applySchedule();
-              }),
-        Toggle(title: 'Budgets', text: 'At 80% and when one is used up', on: s.notifyBudgets, onChange: (v) => m.save((s) => s.notifyBudgets = v)),
-        Toggle(title: 'New kinds of messages', text: 'When a bank changes its wording', on: s.notifyFormats, last: true, onChange: (v) => m.save((s) => s.notifyFormats = v)),
-      ]),
-      const SizedBox(height: 14),
-      OutlinedButton(
-        onPressed: () async {
-          final t = m.ledger.txns.firstOrNull;
-          final (title, body) = t == null ? ('This is what they look like', 'The name, the fee and the balance are here.') : m.describeTxn(t);
-          await Native.instance.notify(id: 3, channel: 'transactions', title: title, body: body, payload: t == null ? null : 'txn:${t.id}', bank: t?.account.bank.id);
-        },
-        child: const Text('Send one to try'),
-      ),
-    ]);
+              },
+            ),
+          Toggle(
+            title: tr('Budgets'),
+            text: tr('At 80% and when one is used up'),
+            on: s.notifyBudgets,
+            onChange: (v) => m.save((s) => s.notifyBudgets = v),
+          ),
+          Toggle(
+            title: tr('New kinds of messages'),
+            text: tr('When a bank changes its wording'),
+            on: s.notifyFormats,
+            last: true,
+            onChange: (v) => m.save((s) => s.notifyFormats = v),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        OutlinedButton(
+          onPressed: () async {
+            final t = m.ledger.txns.firstOrNull;
+            final (title, body) = t == null
+                ? (tr('This is what they look like'), tr('The name, the fee and the balance are here.'))
+                : m.describeTxn(t);
+            await Native.instance.notify(
+              id: 3,
+              channel: 'transactions',
+              title: title,
+              body: body,
+              payload: t == null ? null : 'txn:${t.id}',
+              bank: t?.account.bank.id,
+            );
+          },
+          child: Text(tr('Send one to try')),
+        ),
+      ],
+    );
   }
 }
 
@@ -179,49 +231,117 @@ class UpdatesPage extends StatefulWidget {
 
 class _UpdatesPageState extends State<UpdatesPage> {
   bool _packBusy = false;
-  late final Future<List<Object?>> _changes = rootBundle.loadString('assets/changes.json').then((s) => jsonDecode(s) as List<Object?>);
+  late final Future<List<Object?>> _changes = rootBundle
+      .loadString('assets/changes.json')
+      .then((s) => jsonDecode(s) as List<Object?>);
 
   @override
   Widget build(BuildContext context) {
     final m = context.model, u = context.updates, h = context.hues;
-    return Page2(title: 'Updates', children: [
-      if (kIsWeb)
-        Lines([Line(icon: Icons.cloud_done_rounded, title: 'Version $version', text: 'On the web, Lemad is always the newest one. Close it and open it again to be sure.', last: true)])
-      else
-        ListenableBuilder(
-          listenable: u,
-          builder: (context, _) {
-            final (title, text) = switch (u.state) {
-              UpdateState.idle || UpdateState.none => ('Version $version', u.state == UpdateState.none ? 'This is the newest one.' : 'Lemad looks for a new one each day.'),
-              UpdateState.checking => ('Looking…', 'Version $version is installed.'),
-              UpdateState.available => ('Version ${u.release!.version} is here', u.release!.size == 0 ? null : '${(u.release!.size / 1e6).toStringAsFixed(1)} MB'),
-              UpdateState.downloading => ('Getting version ${u.release!.version}', '${(u.progress * 100).round()}%'),
-              UpdateState.ready => ('Version ${u.release!.version} is ready', 'Android may ask you to allow it.'),
-              UpdateState.failed => ('That did not work', u.error),
-            };
-            final busy = const {UpdateState.checking, UpdateState.downloading}.contains(u.state);
-            final has = u.release != null && u.state != UpdateState.none;
-            return Panel(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(title, style: context.text.titleLarge),
-                if (text != null) Text(text, style: context.text.bodyMedium!.copyWith(color: h.soft)),
-                if (u.state == UpdateState.downloading) Padding(padding: const EdgeInsets.only(top: 14), child: LinearProgressIndicator(value: u.progress, borderRadius: BorderRadius.circular(4), minHeight: 6)),
-                if (has && u.release!.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(u.release!.notes, style: context.text.bodyMedium)),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: busy ? null : (has ? u.install : u.check), child: Text(has ? (Native.android ? 'Install' : 'Open the download page') : 'Look for a new version')),
-              ]),
-            );
-          },
-        ),
-      const SizedBox(height: 12),
-      Lines([
-        if (!kIsWeb) Toggle(title: 'Look for new versions', on: m.settings.autoUpdate, onChange: (v) => m.save((s) => s.autoUpdate = v)),
-        Toggle(title: 'Update extractors by themselves', text: 'New formats, without a new version of the app', on: m.settings.autoExtractors, onChange: (v) => m.save((s) => s.autoExtractors = v)),
-        Line(
-            title: 'Extractors',
-            text: 'Version ${m.packVersion}, ${m.engine.extractors.length} formats',
+    return Page2(
+      title: tr('Updates'),
+      children: [
+        if (play)
+          Lines([
+            Line(
+              icon: Icons.shop_rounded,
+              title: tr('Version {0}', [version]),
+              text: tr('Google Play brings new versions.'),
+              last: true,
+            ),
+          ])
+        else if (kIsWeb)
+          Lines([
+            Line(
+              icon: Icons.cloud_done_rounded,
+              title: tr('Version {0}', [version]),
+              text: tr('On the web, Lemad is always the newest one. Close it and open it again to be sure.'),
+              last: true,
+            ),
+          ])
+        else
+          ListenableBuilder(
+            listenable: u,
+            builder: (context, _) {
+              final (title, text) = switch (u.state) {
+                UpdateState.idle || UpdateState.none => (
+                  tr('Version {0}', [version]),
+                  u.state == UpdateState.none
+                      ? tr('This is the newest one.')
+                      : tr('Lemad looks for a new one each day.'),
+                ),
+                UpdateState.checking => (tr('Looking…'), tr('Version {0} is installed.', [version])),
+                UpdateState.available => (
+                  tr('Version {0} is here', [u.release!.version]),
+                  u.release!.size == 0 ? null : tr('{0} MB', [(u.release!.size / 1e6).toStringAsFixed(1)]),
+                ),
+                UpdateState.downloading => (
+                  tr('Getting version {0}', [u.release!.version]),
+                  '${(u.progress * 100).round()}%',
+                ),
+                UpdateState.ready => (
+                  tr('Version {0} is ready', [u.release!.version]),
+                  tr('Android may ask you to allow it.'),
+                ),
+                UpdateState.failed => (tr('That did not work'), u.error),
+              };
+              final busy = const {UpdateState.checking, UpdateState.downloading}.contains(u.state);
+              final has = u.release != null && u.state != UpdateState.none;
+              return Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(title, style: context.text.titleLarge),
+                    if (text != null) Text(text, style: context.text.bodyMedium!.copyWith(color: h.soft)),
+                    if (u.state == UpdateState.downloading)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: LinearProgressIndicator(
+                          value: u.progress,
+                          borderRadius: BorderRadius.circular(4),
+                          minHeight: 6,
+                        ),
+                      ),
+                    if (has && u.release!.notes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(u.release!.notes, style: context.text.bodyMedium),
+                      ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: busy ? null : (has ? u.install : u.check),
+                      child: Text(
+                        has
+                            ? (Native.android ? tr('Install') : tr('Open the download page'))
+                            : tr('Look for a new version'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: 12),
+        Lines([
+          if (!kIsWeb && !play)
+            Toggle(
+              title: tr('Look for new versions'),
+              on: m.settings.autoUpdate,
+              onChange: (v) => m.save((s) => s.autoUpdate = v),
+            ),
+          Toggle(
+            title: tr('Update extractors by themselves'),
+            text: tr('New formats, without a new version of the app'),
+            on: m.settings.autoExtractors,
+            onChange: (v) => m.save((s) => s.autoExtractors = v),
+          ),
+          Line(
+            title: tr('Extractors'),
+            text: tr('Version {0}, {1} formats', [m.packVersion, m.engine.extractors.length]),
             last: true,
-            trailing: _packBusy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh_rounded),
+            trailing: _packBusy
+                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh_rounded),
             onTap: _packBusy
                 ? null
                 : () async {
@@ -229,50 +349,100 @@ class _UpdatesPageState extends State<UpdatesPage> {
                     final r = await u.updatePack(m);
                     if (!context.mounted) return;
                     setState(() => _packBusy = false);
-                    context.say(switch (r) { true => 'New extractors, version ${m.packVersion}.', false => 'You have the newest ones.', _ => 'GitHub could not be reached. Try again when you are online.' });
-                  }),
-      ]),
-      const Head('What is new'),
-      FutureBuilder(
-        future: _changes,
-        builder: (context, s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final c in (s.data ?? const []).cast<Map<String, Object?>>()) ...[
-            Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 6), child: Text('Version ${c['version']}', style: context.text.titleSmall)),
-            for (final x in (c['changes'] as List).cast<String>())
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: const EdgeInsets.only(top: 8, right: 10), child: Container(width: 5, height: 5, decoration: BoxDecoration(color: h.accent, shape: BoxShape.circle))),
-                  Expanded(child: Text(x, style: context.text.bodyMedium)),
-                ]),
-              ),
-            const SizedBox(height: 12),
-          ],
+                    context.say(switch (r) {
+                      true => tr('New extractors, version {0}.', [m.packVersion]),
+                      false => tr('You have the newest ones.'),
+                      _ => tr('GitHub could not be reached. Try again when you are online.'),
+                    });
+                  },
+          ),
         ]),
-      ),
-    ]);
+        Head(tr('What is new')),
+        FutureBuilder(
+          future: _changes,
+          builder: (context, s) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final c in (s.data ?? const []).cast<Map<String, Object?>>()) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                  child: Text(tr('Version {0}', [c['version']]), style: context.text.titleSmall),
+                ),
+                for (final x in (c['changes'] as List).cast<String>())
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8, right: 10),
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(color: h.accent, shape: BoxShape.circle),
+                          ),
+                        ),
+                        Expanded(child: Text(x, style: context.text.bodyMedium)),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
   @override
-  Widget build(BuildContext context) => Page2(title: 'About', children: [
-        const SizedBox(height: 10),
-        const Center(child: LemadMark(size: 84)),
-        const SizedBox(height: 14),
-        Center(child: Text('Lemad', style: context.text.headlineMedium)),
-        Center(child: Text('Version $version', style: context.text.bodySmall)),
-        const Head('Your privacy'),
-        Text(
-          'Lemad reads the messages of banks and wallets on this device and keeps what it finds here. Messages from people are passed over. There is no account, no server and no tracking.\n\n'
-          'It goes online for two things: to ask GitHub for a new version, and for new extractors. Neither tells anything about you, and both can be turned off under Updates.',
-          style: context.text.bodyMedium,
+  Widget build(BuildContext context) => Page2(
+    title: tr('About'),
+    children: [
+      const SizedBox(height: 10),
+      const Center(child: LemadMark(size: 84)),
+      const SizedBox(height: 14),
+      Center(child: Text('Lemad', style: context.text.headlineMedium)),
+      Center(child: Text(tr('Version {0}', [version]), style: context.text.bodySmall)),
+      Head(tr('Your privacy')),
+      Text(
+        tr(
+          'Lemad reads the messages of banks and wallets on this device and keeps what it finds here. Messages from people are passed over. There is no account, no server and no tracking.\n\n{0}',
+          [
+            play || kIsWeb
+                ? tr(
+                    'It goes online by itself for one thing: to ask GitHub for new extractors. That tells nothing about you, and can be turned off under Updates.',
+                  )
+                : tr(
+                    'It goes online by itself for two things: to ask GitHub for a new version, and for new extractors. Neither tells anything about you, and both can be turned off under Updates.',
+                  ),
+          ],
         ),
-        const SizedBox(height: 18),
-        Lines([
-          if (!kIsWeb) Line(icon: Icons.code_rounded, title: 'Source on GitHub', onTap: () => Native.instance.open('https://github.com/$repo')),
-          Line(icon: Icons.article_rounded, title: 'Licences', last: true, onTap: () => showLicensePage(context: context, applicationName: 'Lemad', applicationVersion: version)),
-        ]),
-      ]);
+        style: context.text.bodyMedium,
+      ),
+      const SizedBox(height: 18),
+      Lines([
+        Line(
+          icon: Icons.privacy_tip_rounded,
+          title: tr('Privacy policy'),
+          onTap: () => Native.instance.open(privacyPage),
+        ),
+        if (!kIsWeb)
+          Line(
+            icon: Icons.code_rounded,
+            title: tr('Source on GitHub'),
+            onTap: () => Native.instance.open('https://github.com/$repo'),
+          ),
+        Line(
+          icon: Icons.article_rounded,
+          title: tr('Licences'),
+          last: true,
+          onTap: () => showLicensePage(context: context, applicationName: 'Lemad', applicationVersion: version),
+        ),
+      ]),
+    ],
+  );
 }

@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'words.dart';
 
 enum Side { expense, income }
 
@@ -17,6 +18,9 @@ class Category {
   });
 
   final String id, name;
+
+  /// The name as it is shown: those that Lemad comes with are translated.
+  String get label => custom ? name : tr(name);
   final Side side;
   final String icon;
 
@@ -30,75 +34,323 @@ class Category {
   final int? budget;
   final bool custom, hidden;
 
-  Category copyWith({String? name, Side? side, String? icon, int? color, List<String>? words, int? budget, bool noBudget = false, bool? hidden}) => Category(
-        id: id,
-        name: name ?? this.name,
-        side: side ?? this.side,
-        icon: icon ?? this.icon,
-        color: color ?? this.color,
-        words: words ?? this.words,
-        budget: noBudget ? null : budget ?? this.budget,
-        custom: custom,
-        hidden: hidden ?? this.hidden,
-      );
+  Category copyWith({
+    String? name,
+    Side? side,
+    String? icon,
+    int? color,
+    List<String>? words,
+    int? budget,
+    bool noBudget = false,
+    bool? hidden,
+  }) => Category(
+    id: id,
+    name: name ?? this.name,
+    side: side ?? this.side,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    words: words ?? this.words,
+    budget: noBudget ? null : budget ?? this.budget,
+    custom: custom,
+    hidden: hidden ?? this.hidden,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        'side': side.name,
-        'icon': icon,
-        'color': color,
-        'words': words,
-        if (budget != null) 'budget': budget,
-        if (custom) 'custom': true,
-        if (hidden) 'hidden': true,
-      };
+    'id': id,
+    'name': name,
+    'side': side.name,
+    'icon': icon,
+    'color': color,
+    'words': words,
+    if (budget != null) 'budget': budget,
+    if (custom) 'custom': true,
+    if (hidden) 'hidden': true,
+  };
 
   factory Category.fromJson(Map<String, Object?> j) => Category(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        side: j['side'] == 'income' ? Side.income : Side.expense,
-        icon: j['icon'] as String? ?? 'other',
-        color: (j['color'] as num? ?? 0).round() % 8,
-        words: [...(j['words'] as List? ?? const []).cast<String>()],
-        budget: (j['budget'] as num?)?.round(),
-        custom: j['custom'] as bool? ?? false,
-        hidden: j['hidden'] as bool? ?? false,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    side: j['side'] == 'income' ? Side.income : Side.expense,
+    icon: j['icon'] as String? ?? 'other',
+    color: (j['color'] as num? ?? 0).round() % 8,
+    words: [...(j['words'] as List? ?? const []).cast<String>()],
+    budget: (j['budget'] as num?)?.round(),
+    custom: j['custom'] as bool? ?? false,
+    hidden: j['hidden'] as bool? ?? false,
+  );
 }
 
 const defaultCategories = <Category>[
-  Category(id: 'food', name: 'Eating out', side: Side.expense, icon: 'food', color: 1, words: [
-    'restaurant', 'cafe', 'coffee', 'kitchen', 'burger', 'pizza', 'juice', 'bakery', 'pastry', 'kaldis', 'tomoca', 'food', 'lounge', 'bar', 'grill', 'chicken', 'deliver addis', 'beu delivery', 'kurt', 'megeb', 'butchery', 'catering',
-  ]),
-  Category(id: 'groceries', name: 'Groceries', side: Side.expense, icon: 'groceries', color: 5, words: [
-    'supermarket', 'mini market', 'minimarket', 'market', 'grocery', 'mart', 'shoa', 'queens', 'fresh corner', 'fruit', 'vegetable', 'suk',
-  ]),
-  Category(id: 'transport', name: 'Transport', side: Side.expense, icon: 'transport', color: 0, words: [
-    'ride', 'rides', 'feres', 'yango', 'zayride', 'taxi', 'transport', 'bus', 'driver', 'parking', 'seregela', 'anbessa', 'sheger', 'light rail',
-  ]),
-  Category(id: 'fuel', name: 'Fuel', side: Side.expense, icon: 'fuel', color: 3, words: ['fuel', 'total energies', 'totalenergies', 'noc', 'oilibya', 'ola energy', 'yetebaberut', 'gas station', 'petroleum', 'kobil', 'charging station']),
-  Category(id: 'airtime', name: 'Airtime & data', side: Side.expense, icon: 'airtime', color: 2, words: ['airtime', 'ethio telecom', 'ethiotelecom', 'safaricom', 'internet package', 'top up', 'package']),
-  Category(id: 'bills', name: 'Bills & utilities', side: Side.expense, icon: 'bills', color: 6, words: [
-    'electric', 'electricity', 'water and sewerage', 'water', 'utility', 'dstv', 'canal', 'websprix', 'internet', 'wifi', 'bill', 'postpaid', 'insurance',
-  ]),
-  Category(id: 'shopping', name: 'Shopping', side: Side.expense, icon: 'shopping', color: 4, words: [
-    'shop', 'store', 'boutique', 'fashion', 'electronics', 'mall', 'trading', 'cosmetics', 'furniture', 'shopping', 'clothing', 'zmall', 'jumia',
-  ]),
-  Category(id: 'home', name: 'Rent & home', side: Side.expense, icon: 'home', color: 7, words: ['rent', 'house rent', 'real estate', 'landlord', 'condominium', 'housing']),
-  Category(id: 'health', name: 'Health', side: Side.expense, icon: 'health', color: 7, words: ['hospital', 'clinic', 'pharmacy', 'medical', 'health', 'dental', 'laboratory', 'drug store', 'gym', 'fitness']),
-  Category(id: 'education', name: 'Education', side: Side.expense, icon: 'education', color: 0, words: ['school', 'university', 'college', 'academy', 'tuition', 'training', 'books', 'library', 'kindergarten']),
-  Category(id: 'fun', name: 'Entertainment', side: Side.expense, icon: 'fun', color: 6, words: ['cinema', 'streaming', 'netflix', 'spotify', 'game', 'bet', 'betting', 'lottery', 'event', 'ticket', 'telegram']),
-  Category(id: 'travel', name: 'Travel', side: Side.expense, icon: 'travel', color: 2, words: ['airlines', 'airways', 'hotel', 'resort', 'travel', 'tour', 'guest house', 'pension', 'visa']),
-  Category(id: 'giving', name: 'Giving', side: Side.expense, icon: 'giving', color: 4, words: ['church', 'mosque', 'charity', 'donation', 'mekedonia', 'foundation', 'relief', 'association', 'edir', 'iddir']),
-  Category(id: 'government', name: 'Government & fines', side: Side.expense, icon: 'government', color: 3, words: ['authority', 'ministry', 'customs', 'revenue', 'penalty', 'traffic management', 'immigration', 'office of', 'municipality', 'fayda', 'tax']),
+  Category(
+    id: 'food',
+    name: 'Eating out',
+    side: Side.expense,
+    icon: 'food',
+    color: 1,
+    words: [
+      'restaurant',
+      'cafe',
+      'coffee',
+      'kitchen',
+      'burger',
+      'pizza',
+      'juice',
+      'bakery',
+      'pastry',
+      'kaldis',
+      'tomoca',
+      'food',
+      'lounge',
+      'bar',
+      'grill',
+      'chicken',
+      'deliver addis',
+      'beu delivery',
+      'kurt',
+      'megeb',
+      'butchery',
+      'catering',
+    ],
+  ),
+  Category(
+    id: 'groceries',
+    name: 'Groceries',
+    side: Side.expense,
+    icon: 'groceries',
+    color: 5,
+    words: [
+      'supermarket',
+      'mini market',
+      'minimarket',
+      'market',
+      'grocery',
+      'mart',
+      'shoa',
+      'queens',
+      'fresh corner',
+      'fruit',
+      'vegetable',
+      'suk',
+    ],
+  ),
+  Category(
+    id: 'transport',
+    name: 'Transport',
+    side: Side.expense,
+    icon: 'transport',
+    color: 0,
+    words: [
+      'ride',
+      'rides',
+      'feres',
+      'yango',
+      'zayride',
+      'taxi',
+      'transport',
+      'bus',
+      'driver',
+      'parking',
+      'seregela',
+      'anbessa',
+      'sheger',
+      'light rail',
+    ],
+  ),
+  Category(
+    id: 'fuel',
+    name: 'Fuel',
+    side: Side.expense,
+    icon: 'fuel',
+    color: 3,
+    words: [
+      'fuel',
+      'total energies',
+      'totalenergies',
+      'noc',
+      'oilibya',
+      'ola energy',
+      'yetebaberut',
+      'gas station',
+      'petroleum',
+      'kobil',
+      'charging station',
+    ],
+  ),
+  Category(
+    id: 'airtime',
+    name: 'Airtime & data',
+    side: Side.expense,
+    icon: 'airtime',
+    color: 2,
+    words: ['airtime', 'ethio telecom', 'ethiotelecom', 'safaricom', 'internet package', 'top up', 'package'],
+  ),
+  Category(
+    id: 'bills',
+    name: 'Bills & utilities',
+    side: Side.expense,
+    icon: 'bills',
+    color: 6,
+    words: [
+      'electric',
+      'electricity',
+      'water and sewerage',
+      'water',
+      'utility',
+      'dstv',
+      'canal',
+      'websprix',
+      'internet',
+      'wifi',
+      'bill',
+      'postpaid',
+      'insurance',
+    ],
+  ),
+  Category(
+    id: 'shopping',
+    name: 'Shopping',
+    side: Side.expense,
+    icon: 'shopping',
+    color: 4,
+    words: [
+      'shop',
+      'store',
+      'boutique',
+      'fashion',
+      'electronics',
+      'mall',
+      'trading',
+      'cosmetics',
+      'furniture',
+      'shopping',
+      'clothing',
+      'zmall',
+      'jumia',
+    ],
+  ),
+  Category(
+    id: 'home',
+    name: 'Rent & home',
+    side: Side.expense,
+    icon: 'home',
+    color: 7,
+    words: ['rent', 'house rent', 'real estate', 'landlord', 'condominium', 'housing'],
+  ),
+  Category(
+    id: 'health',
+    name: 'Health',
+    side: Side.expense,
+    icon: 'health',
+    color: 7,
+    words: [
+      'hospital',
+      'clinic',
+      'pharmacy',
+      'medical',
+      'health',
+      'dental',
+      'laboratory',
+      'drug store',
+      'gym',
+      'fitness',
+    ],
+  ),
+  Category(
+    id: 'education',
+    name: 'Education',
+    side: Side.expense,
+    icon: 'education',
+    color: 0,
+    words: ['school', 'university', 'college', 'academy', 'tuition', 'training', 'books', 'library', 'kindergarten'],
+  ),
+  Category(
+    id: 'fun',
+    name: 'Entertainment',
+    side: Side.expense,
+    icon: 'fun',
+    color: 6,
+    words: [
+      'cinema',
+      'streaming',
+      'netflix',
+      'spotify',
+      'game',
+      'bet',
+      'betting',
+      'lottery',
+      'event',
+      'ticket',
+      'telegram',
+    ],
+  ),
+  Category(
+    id: 'travel',
+    name: 'Travel',
+    side: Side.expense,
+    icon: 'travel',
+    color: 2,
+    words: ['airlines', 'airways', 'hotel', 'resort', 'travel', 'tour', 'guest house', 'pension', 'visa'],
+  ),
+  Category(
+    id: 'giving',
+    name: 'Giving',
+    side: Side.expense,
+    icon: 'giving',
+    color: 4,
+    words: [
+      'church',
+      'mosque',
+      'charity',
+      'donation',
+      'mekedonia',
+      'foundation',
+      'relief',
+      'association',
+      'edir',
+      'iddir',
+    ],
+  ),
+  Category(
+    id: 'government',
+    name: 'Government & fines',
+    side: Side.expense,
+    icon: 'government',
+    color: 3,
+    words: [
+      'authority',
+      'ministry',
+      'customs',
+      'revenue',
+      'penalty',
+      'traffic management',
+      'immigration',
+      'office of',
+      'municipality',
+      'fayda',
+      'tax',
+    ],
+  ),
   Category(id: 'people', name: 'Sent to people', side: Side.expense, icon: 'people', color: 1),
   Category(id: 'cash', name: 'Cash withdrawn', side: Side.expense, icon: 'cash', color: 5),
   Category(id: 'fees', name: 'Bank fees', side: Side.expense, icon: 'fees', color: 7),
   Category(id: 'loan-out', name: 'Loan repaid', side: Side.expense, icon: 'loan', color: 3),
   Category(id: 'other-out', name: 'Other spending', side: Side.expense, icon: 'other', color: 6),
-  Category(id: 'salary', name: 'Salary', side: Side.income, icon: 'salary', color: 2, words: ['salary', 'payroll', 'wage', 'wages']),
-  Category(id: 'business', name: 'Business', side: Side.income, icon: 'business', color: 0, words: ['plc', 'trading', 'company', 'enterprise', 'consult', 'studio', 'technologies', 's.c']),
+  Category(
+    id: 'salary',
+    name: 'Salary',
+    side: Side.income,
+    icon: 'salary',
+    color: 2,
+    words: ['salary', 'payroll', 'wage', 'wages'],
+  ),
+  Category(
+    id: 'business',
+    name: 'Business',
+    side: Side.income,
+    icon: 'business',
+    color: 0,
+    words: ['plc', 'trading', 'company', 'enterprise', 'consult', 'studio', 'technologies', 's.c'],
+  ),
   Category(id: 'received', name: 'From people', side: Side.income, icon: 'people', color: 3),
   Category(id: 'deposit', name: 'Cash deposited', side: Side.income, icon: 'cash', color: 5),
   Category(id: 'interest', name: 'Interest', side: Side.income, icon: 'interest', color: 6),
@@ -118,7 +370,8 @@ class NameRule {
 String nameKey(String? s) => (s ?? '').toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
 class Categorizer {
-  Categorizer(this.categories, Iterable<NameRule> rules) : _rules = {for (final r in rules) nameKey(r.name): r.category} {
+  Categorizer(this.categories, Iterable<NameRule> rules)
+    : _rules = {for (final r in rules) nameKey(r.name): r.category} {
     for (final c in categories) {
       byId[c.id] = c;
       if (c.hidden) continue;
@@ -138,7 +391,8 @@ class Categorizer {
 
   Category pick(Parsed p) {
     final side = p.flow == Flow.incoming ? Side.income : Side.expense;
-    Category at(String id) => byId[id] ?? categories.firstWhere((c) => c.side == side, orElse: () => defaultCategories.last);
+    Category at(String id) =>
+        byId[id] ?? categories.firstWhere((c) => c.side == side, orElse: () => defaultCategories.last);
     final name = nameKey(p.party);
     final ruled = byId[_rules[name]];
     if (ruled != null && ruled.side == side) return ruled;

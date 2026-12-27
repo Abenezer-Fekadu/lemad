@@ -10,4 +10,5 @@ export 'src/ledger.dart';
 export 'src/model.dart';
 export 'src/reader.dart';
 export 'src/samples.dart';
+export 'src/words.dart';
 export 'src/writer.dart';

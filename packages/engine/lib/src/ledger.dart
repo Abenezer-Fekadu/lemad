@@ -1,6 +1,7 @@
 import 'banks.dart';
 import 'categories.dart';
 import 'model.dart';
+import 'words.dart';
 
 /// What the user changed about a transaction. It is kept apart, so that reading the message again keeps it.
 class Edits {
@@ -11,18 +12,31 @@ class Edits {
   bool get isEmpty => category == null && note == null && excluded == null && own == null && party == null;
 
   Map<String, Object?> toJson() => {
-        if (category != null) 'category': category,
-        if (note != null) 'note': note,
-        if (excluded != null) 'excluded': excluded,
-        if (own != null) 'own': own,
-        if (party != null) 'party': party,
-      };
+    if (category != null) 'category': category,
+    if (note != null) 'note': note,
+    if (excluded != null) 'excluded': excluded,
+    if (own != null) 'own': own,
+    if (party != null) 'party': party,
+  };
   factory Edits.fromJson(Map<String, Object?> j) => Edits(
-      category: j['category'] as String?, note: j['note'] as String?, excluded: j['excluded'] as bool?, own: j['own'] as bool?, party: j['party'] as String?);
+    category: j['category'] as String?,
+    note: j['note'] as String?,
+    excluded: j['excluded'] as bool?,
+    own: j['own'] as bool?,
+    party: j['party'] as String?,
+  );
 }
 
 class Entry {
-  const Entry({required this.id, required this.bank, required this.date, required this.parsed, this.body = '', this.sender = '', this.edits = const Edits()});
+  const Entry({
+    required this.id,
+    required this.bank,
+    required this.date,
+    required this.parsed,
+    this.body = '',
+    this.sender = '',
+    this.edits = const Edits(),
+  });
   final String id, bank, body, sender;
   final DateTime date;
   final Parsed parsed;
@@ -68,7 +82,9 @@ class Txn {
   int get earned => incoming && counts ? p.amount : 0;
   int get fees => excluded ? 0 : p.fees + hiddenFee;
 
-  String get title => party ?? switch (p.kind) {
+  String get title =>
+      party ??
+      tr(switch (p.kind) {
         Kind.airtime => 'Airtime & data',
         Kind.withdrawal => 'Cash withdrawal',
         Kind.deposit => 'Cash deposit',
@@ -81,10 +97,21 @@ class Txn {
         Kind.purchase => 'Purchase',
         Kind.payment => 'Payment',
         Kind.transfer => incoming ? 'Received' : 'Sent',
-      };
+      });
 
-  late final String haystack =
-      [title, party, note, category.name, account.bank.name, account.label, p.ref, p.partyAccount, (p.amount / 100).toStringAsFixed(2), entry.body].nonNulls.join(' ').toLowerCase();
+  late final String haystack = [
+    title,
+    party,
+    note,
+    category.name,
+    category.label,
+    account.bank.name,
+    account.label,
+    p.ref,
+    p.partyAccount,
+    (p.amount / 100).toStringAsFixed(2),
+    entry.body,
+  ].nonNulls.join(' ').toLowerCase();
 }
 
 class Account {
@@ -102,7 +129,10 @@ class Account {
   String get label => number == null ? bank.label : '${bank.label} ·· $number';
 
   /// The balance after each day that it was told.
-  List<(DateTime, int)> get history => [for (final t in txns) if (t.p.balance != null) (t.date, t.p.balance!)];
+  List<(DateTime, int)> get history => [
+    for (final t in txns)
+      if (t.p.balance != null) (t.date, t.p.balance!),
+  ];
 }
 
 class Ledger {
@@ -141,7 +171,8 @@ class Ledger {
       final p = e.parsed;
       final ref = p.ref == null ? null : '${bank.id}|${p.ref!.toUpperCase()}|${p.flow.name}|${p.total}';
       final last = account.txns.lastOrNull;
-      final again = (ref != null && refs.containsKey(ref)) ||
+      final again =
+          (ref != null && refs.containsKey(ref)) ||
           (last != null &&
               p.balance != null &&
               last.p.balance == p.balance &&
@@ -165,7 +196,8 @@ class Ledger {
     for (final t in out) {
       final chosen = categorizer.byId[t.entry.edits.category];
       t._feeCategory = categorizer.byId['fees'] ?? categorizer.categories.first;
-      t.category = chosen ?? categorizer.pick(t.entry.edits.party == null ? t.p : t.p.copyWith(party: t.entry.edits.party));
+      t.category =
+          chosen ?? categorizer.pick(t.entry.edits.party == null ? t.p : t.p.copyWith(party: t.entry.edits.party));
     }
     final list = accounts.values.toList()..sort((a, b) => (b.balance ?? 0).compareTo(a.balance ?? 0));
     return Ledger._(out.reversed.toList(), list, duplicates);
@@ -226,7 +258,8 @@ class Ledger {
     bool hint(Txn a, Txn b) {
       final s = '${nameKey(a.p.party)} ${a.entry.body.toLowerCase()}';
       final n = a.p.partyAccount == null ? null : accountKey(a.p.partyAccount);
-      return b.account.bank.aliases.any((x) => s.contains(x.toLowerCase())) || (n != null && n.length > 2 && n == b.account.number);
+      return b.account.bank.aliases.any((x) => s.contains(x.toLowerCase())) ||
+          (n != null && n.length > 2 && n == b.account.number);
     }
 
     const plain = {Kind.transfer, Kind.deposit, Kind.payment, Kind.withdrawal};

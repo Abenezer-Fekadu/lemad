@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:lemad_engine/lemad_engine.dart' show tr;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,12 @@ import 'native.dart';
 
 const repo = String.fromEnvironment('LEMAD_REPO', defaultValue: 'Abenezer-Fekadu/lemad');
 const version = String.fromEnvironment('LEMAD_VERSION', defaultValue: '1.0.0');
+
+/// The build for Google Play, which brings new versions itself and lets no app do that. It also shows no logos of banks.
+const play = String.fromEnvironment('LEMAD_STORE') == 'play';
+
+/// Google Play wants it in the app and on a page.
+const privacyPage = 'https://abenezer-fekadu.github.io/lemad/privacy.html';
 
 enum UpdateState { idle, checking, none, available, downloading, ready, failed }
 
@@ -24,7 +31,8 @@ class Release {
 
 /// Compares versions like 1.10.0 and 1.9.2.
 int compareVersions(String a, String b) {
-  List<int> n(String v) => v.replaceFirst(RegExp('^v'), '').split(RegExp('[.+-]')).map((x) => int.tryParse(x) ?? 0).toList();
+  List<int> n(String v) =>
+      v.replaceFirst(RegExp('^v'), '').split(RegExp('[.+-]')).map((x) => int.tryParse(x) ?? 0).toList();
   final x = n(a), y = n(b);
   for (var i = 0; i < 3; i++) {
     final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
@@ -51,10 +59,15 @@ class Updates extends ChangeNotifier {
   }
 
   Future<void> check({bool quiet = false}) async {
-    if (kIsWeb || state == UpdateState.downloading) return;
+    if (kIsWeb || play || state == UpdateState.downloading) return;
     if (!quiet) _set(UpdateState.checking);
     try {
-      final r = await _http.get(Uri.https('api.github.com', '/repos/$repo/releases/latest'), headers: {'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 20));
+      final r = await _http
+          .get(
+            Uri.https('api.github.com', '/repos/$repo/releases/latest'),
+            headers: {'Accept': 'application/vnd.github+json'},
+          )
+          .timeout(const Duration(seconds: 20));
       if (r.statusCode == 404) return _set(UpdateState.none);
       if (r.statusCode != 200) throw http.ClientException('GitHub answered ${r.statusCode}');
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, Object?>;
@@ -64,23 +77,34 @@ class Updates extends ChangeNotifier {
       _set(_file != null && _file!.contains(found.version) ? UpdateState.ready : UpdateState.available);
     } on Object catch (e) {
       debugPrint('$e');
-      quiet ? _set(UpdateState.idle) : _set(UpdateState.failed, 'GitHub could not be reached. Try again when you are online.');
+      quiet
+          ? _set(UpdateState.idle)
+          : _set(UpdateState.failed, tr('GitHub could not be reached. Try again when you are online.'));
     }
   }
 
   @visibleForTesting
   static Release readRelease(Map<String, Object?> j) {
     final tag = (j['tag_name'] as String).replaceFirst(RegExp('^v'), '');
-    final apk = (j['assets'] as List? ?? const []).cast<Map<String, Object?>>().where((a) => (a['name'] as String).endsWith('.apk')).firstOrNull;
+    final apk = (j['assets'] as List? ?? const [])
+        .cast<Map<String, Object?>>()
+        .where((a) => (a['name'] as String).endsWith('.apk'))
+        .firstOrNull;
     final digest = apk?['digest'] as String?;
-    return Release(tag, (j['body'] as String? ?? '').trim(), apk == null ? null : Uri.parse(apk['browser_download_url'] as String), (apk?['size'] as num? ?? 0).round(),
-        digest != null && digest.startsWith('sha256:') ? digest.substring(7) : null, j['html_url'] as String? ?? 'https://github.com/$repo/releases/latest');
+    return Release(
+      tag,
+      (j['body'] as String? ?? '').trim(),
+      apk == null ? null : Uri.parse(apk['browser_download_url'] as String),
+      (apk?['size'] as num? ?? 0).round(),
+      digest != null && digest.startsWith('sha256:') ? digest.substring(7) : null,
+      j['html_url'] as String? ?? 'https://github.com/$repo/releases/latest',
+    );
   }
 
   /// Downloads the new version, checks that it arrived whole, and hands it to Android.
   Future<void> install() async {
     final r = release;
-    if (r == null || state == UpdateState.downloading) return;
+    if (play || r == null || state == UpdateState.downloading) return;
     if (!Native.android || r.apk == null) {
       await Native.instance.open(r.page);
       return;
@@ -109,7 +133,7 @@ class Updates extends ChangeNotifier {
         await out.close();
         if ((r.size > 0 && got != r.size) || (r.sha256 != null && '${sum.value}' != r.sha256)) {
           await out.delete();
-          throw const FormatException('The download is damaged.');
+          throw FormatException(tr('The download is damaged.'));
         }
         _file = out.path;
       }
@@ -120,17 +144,24 @@ class Updates extends ChangeNotifier {
       }
       await Native.instance.install(_file!);
     } on PlatformException catch (e) {
-      _set(UpdateState.failed, 'Android did not take the update: ${e.message}');
+      _set(UpdateState.failed, tr('Android did not take the update: {0}', [e.message]));
     } on Object catch (e) {
       debugPrint('$e');
-      _set(UpdateState.failed, e is FormatException ? 'The download arrived damaged. Try again.' : 'The download stopped. Try again when you are online.');
+      _set(
+        UpdateState.failed,
+        e is FormatException
+            ? tr('The download arrived damaged. Try again.')
+            : tr('The download stopped. Try again when you are online.'),
+      );
     }
   }
 
   /// Extractors are only text, so they are updated without a new version of the app.
   Future<bool?> updatePack(AppModel model) async {
     try {
-      final r = await _http.get(Uri.https('raw.githubusercontent.com', '/$repo/main/app/assets/pack.json')).timeout(const Duration(seconds: 20));
+      final r = await _http
+          .get(Uri.https('raw.githubusercontent.com', '/$repo/main/app/assets/pack.json'))
+          .timeout(const Duration(seconds: 20));
       if (r.statusCode != 200 || r.bodyBytes.length > 2000000) return null;
       final used = await model.usePack((jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast());
       // Messages of a bank that was unknown until now were passed over. Now they are not.

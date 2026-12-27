@@ -57,6 +57,9 @@ const icons = <String, IconData>{
 };
 
 const _notes = {'trend', 'up', 'down', 'save', 'warn', 'forecast', 'calendar', 'repeat', 'calm'};
-final categoryIcons = [for (final k in icons.keys) if (!_notes.contains(k)) k];
+final categoryIcons = [
+  for (final k in icons.keys)
+    if (!_notes.contains(k)) k,
+];
 
 IconData iconOf(String name) => icons[name] ?? Icons.label_rounded;

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:lemad_engine/lemad_engine.dart' show tr;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +24,20 @@ enum PlotKind { bars, lines, area }
 
 /// Bars or lines over time, with an axis, a legend, and the numbers under the finger.
 class Plot extends StatefulWidget {
-  const Plot({super.key, required this.kind, required this.labels, required this.series, required this.format, required this.brief, this.names, this.height = 210, this.onOpen, this.every, this.fromZero = true, this.legend = true});
+  const Plot({
+    super.key,
+    required this.kind,
+    required this.labels,
+    required this.series,
+    required this.format,
+    required this.brief,
+    this.names,
+    this.height = 210,
+    this.onOpen,
+    this.every,
+    this.fromZero = true,
+    this.legend = true,
+  });
   final PlotKind kind;
 
   /// Under the axis, and in full in the tooltip.
@@ -56,7 +70,10 @@ class _PlotState extends State<Plot> with SingleTickerProviderStateMixin, Sees {
   @override
   void didUpdateWidget(Plot old) {
     super.didUpdateWidget(old);
-    bool same(Plot a, Plot b) => a.kind == b.kind && a.series.length == b.series.length && [for (final (i, s) in a.series.indexed) listEquals2(s.values, b.series[i].values)].every((x) => x);
+    bool same(Plot a, Plot b) =>
+        a.kind == b.kind &&
+        a.series.length == b.series.length &&
+        [for (final (i, s) in a.series.indexed) listEquals2(s.values, b.series[i].values)].every((x) => x);
     if (same(old, widget)) return;
     _at = null;
     _from = old.kind == widget.kind && old.series.length == widget.series.length ? old.series : null;
@@ -97,7 +114,11 @@ class _PlotState extends State<Plot> with SingleTickerProviderStateMixin, Sees {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (w.legend && w.series.length > 1) Padding(padding: const EdgeInsets.only(bottom: 10), child: Legend([for (final s in w.series) (s.name, s.color, s.dashed)])),
+        if (w.legend && w.series.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Legend([for (final s in w.series) (s.name, s.color, s.dashed)]),
+          ),
         LayoutBuilder(
           builder: (context, box) {
             final width = box.maxWidth - left;
@@ -202,7 +223,14 @@ class _Glide extends Tween<(double, double)> {
   }
   for (var i = 0; i < n - 1; i++) {
     final w = (p[i + 1].dx - p[i].dx) / 3;
-    path.cubicTo(p[i].dx + w, p[i].dy + m[i] * w, p[i + 1].dx - w, p[i + 1].dy - m[i + 1] * w, p[i + 1].dx, p[i + 1].dy);
+    path.cubicTo(
+      p[i].dx + w,
+      p[i].dy + m[i] * w,
+      p[i + 1].dx - w,
+      p[i + 1].dy - m[i + 1] * w,
+      p[i + 1].dx,
+      p[i + 1].dy,
+    );
   }
   return (
     path,
@@ -214,7 +242,10 @@ class _Glide extends Tween<(double, double)> {
         i++;
       }
       final w = p[i + 1].dx - p[i].dx, t = (x - p[i].dx) / w, t2 = t * t, t3 = t2 * t;
-      return p[i].dy * (2 * t3 - 3 * t2 + 1) + m[i] * w * (t3 - 2 * t2 + t) + p[i + 1].dy * (3 * t2 - 2 * t3) + m[i + 1] * w * (t3 - t2);
+      return p[i].dy * (2 * t3 - 3 * t2 + 1) +
+          m[i] * w * (t3 - 2 * t2 + t) +
+          p[i + 1].dy * (3 * t2 - 2 * t3) +
+          m[i + 1] * w * (t3 - t2);
     },
   );
 }
@@ -303,7 +334,10 @@ class Legend extends StatelessWidget {
           children: [
             if (dashed)
               Row(
-                children: [for (var i = 0; i < 2; i++) Container(width: 5, height: 3, margin: const EdgeInsets.only(right: 2), color: color)],
+                children: [
+                  for (var i = 0; i < 2; i++)
+                    Container(width: 5, height: 3, margin: const EdgeInsets.only(right: 2), color: color),
+                ],
               )
             else
               Container(
@@ -392,7 +426,13 @@ class _PlotPainter extends CustomPainter {
     final light = plot.left + slot * (glide + .5);
     if (heat > 0 && glide < n) {
       if (kind == PlotKind.bars) {
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(light, plot.center.dy), width: math.max(slot, 10), height: plot.height), const Radius.circular(8)), Paint()..color = hues.ink.withValues(alpha: .06 * heat));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(light, plot.center.dy), width: math.max(slot, 10), height: plot.height),
+            const Radius.circular(8),
+          ),
+          Paint()..color = hues.ink.withValues(alpha: .06 * heat),
+        );
       } else {
         canvas.drawLine(
           Offset(light, plot.top),
@@ -451,8 +491,17 @@ class _PlotPainter extends CustomPainter {
               canvas.drawRect(Rect.fromLTWH(l, signed > 0 ? a - 1.5 : a, w, 1.5), Paint()..color = tone);
             } else {
               final paint = Paint()
-                ..shader = LinearGradient(begin: signed > 0 ? Alignment.topCenter : Alignment.bottomCenter, end: signed > 0 ? Alignment.bottomCenter : Alignment.topCenter, colors: [tone, Color.lerp(tone, hues.surface, .22)!]).createShader(rect);
-              canvas.drawRRect(signed > 0 ? RRect.fromRectAndCorners(rect, topLeft: r, topRight: r) : RRect.fromRectAndCorners(rect, bottomLeft: r, bottomRight: r), paint);
+                ..shader = LinearGradient(
+                  begin: signed > 0 ? Alignment.topCenter : Alignment.bottomCenter,
+                  end: signed > 0 ? Alignment.bottomCenter : Alignment.topCenter,
+                  colors: [tone, Color.lerp(tone, hues.surface, .22)!],
+                ).createShader(rect);
+              canvas.drawRRect(
+                signed > 0
+                    ? RRect.fromRectAndCorners(rect, topLeft: r, topRight: r)
+                    : RRect.fromRectAndCorners(rect, bottomLeft: r, bottomRight: r),
+                paint,
+              );
             }
           }
         }
@@ -516,7 +565,9 @@ class _PlotPainter extends CustomPainter {
     for (final (p, color) in dots) {
       // A ring goes out from it when the line has arrived.
       final ring = ((t - .8) / .2).clamp(0.0, 1.0);
-      if (from == null && ring > 0 && ring < 1) canvas.drawCircle(p, 4 + 16 * ring, Paint()..color = color.withValues(alpha: .35 * (1 - ring)));
+      if (from == null && ring > 0 && ring < 1) {
+        canvas.drawCircle(p, 4 + 16 * ring, Paint()..color = color.withValues(alpha: .35 * (1 - ring)));
+      }
       canvas.drawCircle(p, 9, Paint()..color = color.withValues(alpha: .18));
       canvas.drawCircle(p, 6, Paint()..color = hues.surface);
       canvas.drawCircle(p, 4, Paint()..color = color);
@@ -524,7 +575,14 @@ class _PlotPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PlotPainter o) => o.t != t || o.at != at || o.glide != glide || o.heat != heat || o.series != series || o.hues != hues || o.kind != kind;
+  bool shouldRepaint(_PlotPainter o) =>
+      o.t != t ||
+      o.at != at ||
+      o.glide != glide ||
+      o.heat != heat ||
+      o.series != series ||
+      o.hues != hues ||
+      o.kind != kind;
 }
 
 class Part {
@@ -548,7 +606,14 @@ List<Part> partsOf(List<Part> all, Hues h, {int most = 7}) {
   final out = [for (final p in head) Part(p.name, p.amount, own(p.color), icon: p.icon, id: p.id, count: p.count)];
   if (all.length > most) {
     final rest = all.skip(most - 1);
-    out.add(Part('${rest.length} more', rest.fold(0, (s, p) => s + p.amount), h.soft, count: rest.fold(0, (s, p) => s + p.count)));
+    out.add(
+      Part(
+        tr('{0} more', [rest.length]),
+        rest.fold(0, (s, p) => s + p.amount),
+        h.soft,
+        count: rest.fold(0, (s, p) => s + p.count),
+      ),
+    );
   }
   return out;
 }
@@ -574,7 +639,11 @@ class _DonutState extends State<Donut> with TickerProviderStateMixin, Sees {
   @override
   void onSeen() => context.moves ? _draw.forward() : _draw.value = 1;
 
-  List<double> get _now => [for (var i = 0; i < widget.parts.length; i++) (i < _was.length ? _was[i] : 0) + ((i == _at ? 1 : 0) - (i < _was.length ? _was[i] : 0)) * const Spring(.6).transform(_warm.value)];
+  List<double> get _now => [
+    for (var i = 0; i < widget.parts.length; i++)
+      (i < _was.length ? _was[i] : 0) +
+          ((i == _at ? 1 : 0) - (i < _was.length ? _was[i] : 0)) * const Spring(.6).transform(_warm.value),
+  ];
 
   void _pick(int? i) {
     if (i == _at) return;
@@ -634,7 +703,15 @@ class _DonutState extends State<Donut> with TickerProviderStateMixin, Sees {
               Positioned.fill(
                 child: AnimatedBuilder(
                   animation: Listenable.merge([_draw, _warm]),
-                  builder: (_, _) => CustomPaint(painter: _DonutPainter(widget.parts, total, Curves.easeInOutCubic.transform(_draw.value), _now, context.hues)),
+                  builder: (_, _) => CustomPaint(
+                    painter: _DonutPainter(
+                      widget.parts,
+                      total,
+                      Curves.easeInOutCubic.transform(_draw.value),
+                      _now,
+                      context.hues,
+                    ),
+                  ),
                 ),
               ),
               SizedBox(
@@ -654,11 +731,22 @@ class _DonutState extends State<Donut> with TickerProviderStateMixin, Sees {
                           padding: const EdgeInsets.only(bottom: 2),
                           child: Icon(p!.icon, size: 20, color: p.color),
                         ),
-                      Text(p?.name ?? widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.bodySmall),
-                      FittedBox(
-                        child: Text(widget.money(p?.amount ?? total), style: context.text.titleLarge!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily).tabular),
+                      Text(
+                        p?.name ?? widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall,
                       ),
-                      if (p != null && total > 0) Text('${(p.amount / total * 100).toStringAsFixed(1)}%', style: context.text.bodySmall),
+                      FittedBox(
+                        child: Text(
+                          widget.money(p?.amount ?? total),
+                          style: context.text.titleLarge!
+                              .copyWith(fontFamily: context.text.bodyLarge!.fontFamily)
+                              .tabular,
+                        ),
+                      ),
+                      if (p != null && total > 0)
+                        Text('${(p.amount / total * 100).toStringAsFixed(1)}%', style: context.text.bodySmall),
                     ],
                   ),
                 ),
@@ -763,7 +851,8 @@ class Ranking extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  if (p.icon != null) Padding(padding: const EdgeInsets.only(right: 12), child: Badge2(p.icon!, p.color, size: 36)),
+                  if (p.icon != null)
+                    Padding(padding: const EdgeInsets.only(right: 12), child: Badge2(p.icon!, p.color, size: 36)),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -771,13 +860,22 @@ class Ranking extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall!.w(560)),
+                              child: Text(
+                                p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.text.titleSmall!.w(560),
+                              ),
                             ),
                             Text(money(p.amount), style: context.text.titleSmall!.tabular),
                             if (sum > 0)
                               SizedBox(
                                 width: 44,
-                                child: Text('${(p.amount / sum * 100).round()}%', textAlign: TextAlign.right, style: context.text.bodySmall!.tabular),
+                                child: Text(
+                                  '${(p.amount / sum * 100).round()}%',
+                                  textAlign: TextAlign.right,
+                                  style: context.text.bodySmall!.tabular,
+                                ),
                               ),
                           ],
                         ),
@@ -848,7 +946,15 @@ class _MeterState extends State<Meter> with SingleTickerProviderStateMixin, Sees
   Widget build(BuildContext context) => SizedBox(
     height: widget.height,
     width: double.infinity,
-    child: CustomPaint(painter: _MeterPainter(_c, () => (_at, _t), widget.color, widget.track ?? context.hues.raised, context.hues.surface)),
+    child: CustomPaint(
+      painter: _MeterPainter(
+        _c,
+        () => (_at, _t),
+        widget.color,
+        widget.track ?? context.hues.raised,
+        context.hues.surface,
+      ),
+    ),
   );
 }
 
@@ -864,7 +970,10 @@ class _MeterPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, round), Paint()..color = track);
     if (share <= 0) return;
     final bar = Rect.fromLTWH(0, 0, math.max(size.height, size.width * share), size.height);
-    canvas.drawRRect(RRect.fromRectAndRadius(bar, round), Paint()..shader = LinearGradient(colors: [Color.lerp(color, surface, .3)!, color]).createShader(bar));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bar, round),
+      Paint()..shader = LinearGradient(colors: [Color.lerp(color, surface, .3)!, color]).createShader(bar),
+    );
     final glow = math.sin(t * math.pi);
     if (glow > .01) {
       final end = Offset(bar.right - size.height / 2, size.height / 2);
@@ -896,8 +1005,14 @@ class Tiles extends StatelessWidget {
     }
     final f = sum == 0 ? .5 : a / sum;
     final (x, y) = r.width >= r.height
-        ? (Rect.fromLTWH(r.left, r.top, r.width * f, r.height), Rect.fromLTRB(r.left + r.width * f, r.top, r.right, r.bottom))
-        : (Rect.fromLTWH(r.left, r.top, r.width, r.height * f), Rect.fromLTRB(r.left, r.top + r.height * f, r.right, r.bottom));
+        ? (
+            Rect.fromLTWH(r.left, r.top, r.width * f, r.height),
+            Rect.fromLTRB(r.left + r.width * f, r.top, r.right, r.bottom),
+          )
+        : (
+            Rect.fromLTWH(r.left, r.top, r.width, r.height * f),
+            Rect.fromLTRB(r.left, r.top + r.height * f, r.right, r.bottom),
+          );
     return [...layout(v.sublist(0, k), x), ...layout(v.sublist(k), y)];
   }
 
@@ -933,13 +1048,20 @@ class Tiles extends StatelessWidget {
                           child: InkWell(
                             onTap: onOpen == null || p.id == null ? null : () => onOpen!(p),
                             child: rects[i].width < 58 || rects[i].height < 40
-                                ? (rects[i].shortestSide < 24 ? null : Icon(p.icon ?? Icons.more_horiz_rounded, size: 16, color: h.ink))
+                                ? (rects[i].shortestSide < 24
+                                      ? null
+                                      : Icon(p.icon ?? Icons.more_horiz_rounded, size: 16, color: h.ink))
                                 : Padding(
                                     padding: const EdgeInsets.all(9),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(p.name, maxLines: rects[i].height > 80 ? 2 : 1, overflow: TextOverflow.ellipsis, style: context.text.labelMedium!.copyWith(height: 1.15)),
+                                        Text(
+                                          p.name,
+                                          maxLines: rects[i].height > 80 ? 2 : 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.labelMedium!.copyWith(height: 1.15),
+                                        ),
                                         if (rects[i].height > 56)
                                           Text(
                                             money(p.amount),
@@ -966,7 +1088,15 @@ class Tiles extends StatelessWidget {
 
 /// A month as a calendar: the darker, the more.
 class DayMap extends StatelessWidget {
-  const DayMap({super.key, required this.start, required this.values, required this.numbers, required this.color, required this.format, required this.onDay});
+  const DayMap({
+    super.key,
+    required this.start,
+    required this.values,
+    required this.numbers,
+    required this.color,
+    required this.format,
+    required this.onDay,
+  });
   final DateTime start;
   final List<int?> values;
   final List<String> numbers;
@@ -1003,14 +1133,16 @@ class DayMap extends StatelessWidget {
                     final v = values[i];
                     return Semantics(
                       button: true,
-                      label: '${numbers[i]}, ${v == null ? 'still to come' : format(v)}',
+                      label: '${numbers[i]}, ${v == null ? tr('still to come') : format(v)}',
                       excludeSemantics: true,
                       child: Pop(
                         order: w * 2 + d,
                         child: Padding(
                           padding: const EdgeInsets.all(1.5),
                           child: Material(
-                            color: v == null ? Colors.transparent : (v == 0 ? h.raised.withValues(alpha: .6) : h.tint(color, .12 + .6 * share(v))),
+                            color: v == null
+                                ? Colors.transparent
+                                : (v == 0 ? h.raised.withValues(alpha: .6) : h.tint(color, .12 + .6 * share(v))),
                             borderRadius: BorderRadius.circular(9),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(9),
@@ -1018,7 +1150,12 @@ class DayMap extends StatelessWidget {
                               child: SizedBox(
                                 height: 38,
                                 child: Center(
-                                  child: Text(numbers[i], style: context.text.labelMedium!.tabular.copyWith(color: v == null || v == 0 ? h.soft : h.ink)),
+                                  child: Text(
+                                    numbers[i],
+                                    style: context.text.labelMedium!.tabular.copyWith(
+                                      color: v == null || v == 0 ? h.soft : h.ink,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1034,17 +1171,20 @@ class DayMap extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text('Less', style: context.text.labelSmall),
+            Text(tr('Less'), style: context.text.labelSmall),
             const SizedBox(width: 6),
             for (final s in const [.0, .25, .5, .75, 1.0])
               Container(
                 width: 14,
                 height: 14,
                 margin: const EdgeInsets.only(right: 2),
-                decoration: BoxDecoration(color: s == 0 ? h.raised : h.tint(color, .12 + .6 * s), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(
+                  color: s == 0 ? h.raised : h.tint(color, .12 + .6 * s),
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
             const SizedBox(width: 4),
-            Text('More', style: context.text.labelSmall),
+            Text(tr('More'), style: context.text.labelSmall),
           ],
         ),
       ],

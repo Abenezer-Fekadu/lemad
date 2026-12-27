@@ -3,6 +3,7 @@ import 'extractor.dart';
 import 'model.dart';
 import 'reader.dart';
 import 'writer.dart';
+import 'words.dart';
 
 enum Status {
   /// Read, and counted.
@@ -47,7 +48,7 @@ class Pack {
       [for (final b in j['banks'] as List) Bank.fromJson((b as Map).cast())],
       [
         for (final e in j['extractors'] as List)
-          if (Extractor.fromJson((e as Map).cast()) case final x when x.problem == null) x
+          if (Extractor.fromJson((e as Map).cast()) case final x when x.problem == null) x,
       ],
     );
   }
@@ -55,7 +56,12 @@ class Pack {
 
 /// Turns messages into transactions. It knows banks and extractors, and writes more extractors as it goes.
 class Engine {
-  Engine({Iterable<Bank> banks = const [], Iterable<Extractor> extractors = const [], DateTime Function()? clock, this.variants = false}) : _clock = clock ?? DateTime.now {
+  Engine({
+    Iterable<Bank> banks = const [],
+    Iterable<Extractor> extractors = const [],
+    DateTime Function()? clock,
+    this.variants = false,
+  }) : _clock = clock ?? DateTime.now {
     for (final b in banks) {
       _banks[b.id] = b;
     }
@@ -86,14 +92,13 @@ class Engine {
 
   /// Those that a user wrote come first, then those that say most about a message.
   List<Extractor> of(String bank) => _byBank.putIfAbsent(bank, () {
-        int fields(Extractor e) => Extractor.fields.where((f) => e.format.contains('{$f}')).length;
-        return _extractors.where((e) => e.bank == bank && e.enabled).toList()
-          ..sort((a, b) {
-            if ((a.origin == Origin.user) != (b.origin == Origin.user)) return a.origin == Origin.user ? -1 : 1;
-            final f = fields(b).compareTo(fields(a));
-            return f != 0 ? f : b.format.length.compareTo(a.format.length);
-          });
-      });
+    int fields(Extractor e) => Extractor.fields.where((f) => e.format.contains('{$f}')).length;
+    return _extractors.where((e) => e.bank == bank && e.enabled).toList()..sort((a, b) {
+      if ((a.origin == Origin.user) != (b.origin == Origin.user)) return a.origin == Origin.user ? -1 : 1;
+      final f = fields(b).compareTo(fields(a));
+      return f != 0 ? f : b.format.length.compareTo(a.format.length);
+    });
+  });
 
   static const sure = .69, enough = .65, certain = .85;
 
@@ -109,10 +114,17 @@ class Engine {
     Bank? found;
     if (bank == null) {
       if (reading is! Reading) return Outcome(Status.unknown, reason: (reading as NotTransaction).reason);
-      if (reading.confidence < certain || !learn) return Outcome(Status.unknown, parsed: reading.parsed, reason: 'new sender');
+      if (reading.confidence < certain || !learn)
+        return Outcome(Status.unknown, parsed: reading.parsed, reason: 'new sender');
       final id = plainSender(m.sender);
       if (id.isEmpty) return const Outcome(Status.unknown, reason: 'no sender');
-      found = bank = Bank(id: id, name: m.sender.trim(), senders: [m.sender.trim()], discovered: true, color: _color(id));
+      found = bank = Bank(
+        id: id,
+        name: m.sender.trim(),
+        senders: [m.sender.trim()],
+        discovered: true,
+        color: _color(id),
+      );
       putBank(bank);
     }
 
@@ -150,7 +162,11 @@ class Engine {
       bank: bank,
       parsed: learned == null
           ? reading.parsed
-          : reading.parsed.copyWith(extractor: '${learned.bank}/${learned.id}', extractorVersion: learned.version, confidence: reading.confidence),
+          : reading.parsed.copyWith(
+              extractor: '${learned.bank}/${learned.id}',
+              extractorVersion: learned.version,
+              confidence: reading.confidence,
+            ),
       learned: learned,
       replaced: replaced,
       newBank: found,
@@ -194,7 +210,15 @@ class Engine {
     if (nearest != null) {
       final id = nearest.id;
       final version = all.where((x) => x.id == id).fold(0, (v, x) => x.version > v ? x.version : v) + 1;
-      e = write(bank, reading, id: id, now: now, version: version, format: format, note: describeChange(nearest.format, format));
+      e = write(
+        bank,
+        reading,
+        id: id,
+        now: now,
+        version: version,
+        format: format,
+        note: describeChange(nearest.format, format),
+      );
     } else {
       e = write(bank, reading, id: _name(reading.parsed, all), now: now, format: format);
     }
@@ -234,8 +258,17 @@ const fieldNames = {
 /// What is different between two formats, in a sentence.
 String describeChange(String before, String after) {
   bool has(String f, String k) => f.contains('{$k}');
-  final added = [for (final k in fieldNames.keys) if (!has(before, k) && has(after, k)) fieldNames[k]!];
-  final gone = [for (final k in fieldNames.keys) if (has(before, k) && !has(after, k)) fieldNames[k]!];
-  if (added.isEmpty && gone.isEmpty) return 'The wording changed';
-  return [if (added.isNotEmpty) 'Now says the ${added.join(', ')}', if (gone.isNotEmpty) '${added.isEmpty ? 'No' : 'no'} longer says the ${gone.join(', ')}'].join('; ');
+  final added = [
+    for (final k in fieldNames.keys)
+      if (!has(before, k) && has(after, k)) tr(fieldNames[k]!),
+  ];
+  final gone = [
+    for (final k in fieldNames.keys)
+      if (has(before, k) && !has(after, k)) tr(fieldNames[k]!),
+  ];
+  if (added.isEmpty && gone.isEmpty) return tr('The wording changed');
+  return [
+    if (added.isNotEmpty) tr('Now says the {0}', [added.join(', ')]),
+    if (gone.isNotEmpty) tr(added.isEmpty ? 'No longer says the {0}' : 'no longer says the {0}', [gone.join(', ')]),
+  ].join('; ');
 }

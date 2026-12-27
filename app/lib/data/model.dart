@@ -42,31 +42,31 @@ class Msg {
   bool get manual => source == 'manual';
 
   Doc toJson() => {
-        'sender': sender,
-        'body': body,
-        'date': date.millisecondsSinceEpoch,
-        'source': source,
-        'status': status.name,
-        if (bank != null) 'bank': bank,
-        if (reason != null) 'reason': reason,
-        if (parsed != null) 'parsed': parsed!.toJson(),
-        if (!edits.isEmpty) 'edits': edits.toJson(),
-        if (decided) 'decided': true,
-      };
+    'sender': sender,
+    'body': body,
+    'date': date.millisecondsSinceEpoch,
+    'source': source,
+    'status': status.name,
+    if (bank != null) 'bank': bank,
+    if (reason != null) 'reason': reason,
+    if (parsed != null) 'parsed': parsed!.toJson(),
+    if (!edits.isEmpty) 'edits': edits.toJson(),
+    if (decided) 'decided': true,
+  };
 
   factory Msg.fromJson(String id, Doc j) => Msg(
-        id: id,
-        sender: j['sender'] as String,
-        body: j['body'] as String,
-        date: DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()),
-        source: j['source'] as String? ?? 'inbox',
-        status: Status.values.firstWhere((s) => s.name == j['status'], orElse: () => Status.review),
-        bank: j['bank'] as String?,
-        reason: j['reason'] as String?,
-        parsed: j['parsed'] == null ? null : Parsed.fromJson((j['parsed'] as Map).cast()),
-        edits: j['edits'] == null ? const Edits() : Edits.fromJson((j['edits'] as Map).cast()),
-        decided: j['decided'] as bool? ?? false,
-      );
+    id: id,
+    sender: j['sender'] as String,
+    body: j['body'] as String,
+    date: DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()),
+    source: j['source'] as String? ?? 'inbox',
+    status: Status.values.firstWhere((s) => s.name == j['status'], orElse: () => Status.review),
+    bank: j['bank'] as String?,
+    reason: j['reason'] as String?,
+    parsed: j['parsed'] == null ? null : Parsed.fromJson((j['parsed'] as Map).cast()),
+    edits: j['edits'] == null ? const Edits() : Edits.fromJson((j['edits'] as Map).cast()),
+    decided: j['decided'] as bool? ?? false,
+  );
 }
 
 class AccountMeta {
@@ -78,7 +78,11 @@ class AccountMeta {
   final bool counted;
 
   Doc toJson() => {if (name != null) 'name': name, if (color != null) 'color': color, 'counted': counted};
-  factory AccountMeta.fromJson(Doc j) => AccountMeta(name: j['name'] as String?, color: (j['color'] as num?)?.round(), counted: j['counted'] as bool? ?? true);
+  factory AccountMeta.fromJson(Doc j) => AccountMeta(
+    name: j['name'] as String?,
+    color: (j['color'] as num?)?.round(),
+    counted: j['counted'] as bool? ?? true,
+  );
 }
 
 /// Something that happened to the extractors, to look back at.
@@ -87,14 +91,33 @@ class Event {
   final DateTime date;
   final String kind, title, text;
   final String? extractor;
-  Doc toJson() => {'date': date.millisecondsSinceEpoch, 'kind': kind, 'title': title, 'text': text, if (extractor != null) 'extractor': extractor};
-  factory Event.fromJson(Doc j) => Event(DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()), j['kind'] as String, j['title'] as String, j['text'] as String, extractor: j['extractor'] as String?);
+  Doc toJson() => {
+    'date': date.millisecondsSinceEpoch,
+    'kind': kind,
+    'title': title,
+    'text': text,
+    if (extractor != null) 'extractor': extractor,
+  };
+  factory Event.fromJson(Doc j) => Event(
+    DateTime.fromMillisecondsSinceEpoch((j['date'] as num).round()),
+    j['kind'] as String,
+    j['title'] as String,
+    j['text'] as String,
+    extractor: j['extractor'] as String?,
+  );
 }
 
 /// How far a scan is, and what it found.
 /// What came of reading everything anew.
 class Redo {
-  const Redo({required this.messages, required this.found, required this.before, required this.after, required this.open, required this.formats});
+  const Redo({
+    required this.messages,
+    required this.found,
+    required this.before,
+    required this.after,
+    required this.open,
+    required this.formats,
+  });
 
   /// How many were read, how many of them the app did not have, and the transactions before and after.
   final int messages, found, before, after;
@@ -187,7 +210,9 @@ class AppModel extends ChangeNotifier {
     final before = meta['packVersion']?['version'];
     packVersion = pack.version;
     if (before != packVersion) {
-      await _store.put(C.meta, {'packVersion': {'version': packVersion}});
+      await _store.put(C.meta, {
+        'packVersion': {'version': packVersion},
+      });
       if (before != null && messages.isNotEmpty) await _readAgain((_) => true);
     }
     inboxAllowed = await Native.instance.canReadSms();
@@ -196,13 +221,20 @@ class AppModel extends ChangeNotifier {
 
   Future<void> _useEngine(Pack pack) async {
     final saved = (await _store.all(C.extractors)).values.map(Extractor.fromJson).toList();
-    final off = {for (final e in saved) if (e.origin == Origin.pack && !e.enabled) e.key};
+    final off = {
+      for (final e in saved)
+        if (e.origin == Origin.pack && !e.enabled) e.key,
+    };
     final own = saved.where((e) => e.origin != Origin.pack).toList();
-    final banks = {for (final b in pack.banks) b.id: b, for (final b in (await _store.all(C.banks)).values.map(Bank.fromJson)) b.id: b};
+    final banks = {
+      for (final b in pack.banks) b.id: b,
+      for (final b in (await _store.all(C.banks)).values.map(Bank.fromJson)) b.id: b,
+    };
     engine = Engine(
       banks: [...banks.values, cashBank],
       extractors: [
-        for (final e in pack.extractors) if (!own.any((o) => o.key == e.key)) off.contains(e.key) ? e.copyWith(enabled: false) : e,
+        for (final e in pack.extractors)
+          if (!own.any((o) => o.key == e.key)) off.contains(e.key) ? e.copyWith(enabled: false) : e,
         ...own,
       ],
       clock: _clock,
@@ -214,9 +246,20 @@ class AppModel extends ChangeNotifier {
       [
         for (final m in messages.values)
           if (m.status == Status.transaction && m.parsed != null && m.bank != null)
-            Entry(id: m.id, bank: m.bank!, date: m.date, parsed: m.parsed!, body: m.body, sender: m.sender, edits: m.edits),
+            Entry(
+              id: m.id,
+              bank: m.bank!,
+              date: m.date,
+              parsed: m.parsed!,
+              body: m.body,
+              sender: m.sender,
+              edits: m.edits,
+            ),
       ],
-      banks: {for (final b in engine.banks) if (b.enabled) b.id: b},
+      banks: {
+        for (final b in engine.banks)
+          if (b.enabled) b.id: b,
+      },
       categorizer: Categorizer(categories, rules),
     );
     _reports.clear();
@@ -236,14 +279,18 @@ class AppModel extends ChangeNotifier {
   String nameOf(Account a) => accounts[a.id]?.name ?? a.label;
   int colorOf(Account a) => accounts[a.id]?.color ?? a.bank.color;
   int get total => openAccounts.where(counted).fold(0, (s, a) => s + (a.balance ?? 0));
-  List<Msg> get toReview => messages.values.where((m) => m.status == Status.review && !m.decided).toList()..sort((a, b) => b.date.compareTo(a.date));
+  List<Msg> get toReview =>
+      messages.values.where((m) => m.status == Status.review && !m.decided).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
   Category category(String id) => categories.firstWhere((c) => c.id == id, orElse: () => categories.last);
   Txn? txn(String id) => ledger.txns.where((t) => t.id == id).firstOrNull;
 
   static String digits(int santim, {bool cents = true}) {
     final n = santim.abs();
     final whole = '${n ~/ 100}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-    return cents ? '$whole.${'${n % 100}'.padLeft(2, '0')}' : '${(n / 100).round()}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    return cents
+        ? '$whole.${'${n % 100}'.padLeft(2, '0')}'
+        : '${(n / 100).round()}'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
   }
 
   /// "ETB 1,234.50", or dots if amounts are hidden.
@@ -273,10 +320,12 @@ class AppModel extends ChangeNotifier {
     return r;
   }
 
-  bool _known(RawMessage m, String print) => (_byPrint[print] ?? const []).any((id) => messages[id]!.date.difference(m.date).abs() < const Duration(days: 1));
+  bool _known(RawMessage m, String print) =>
+      (_byPrint[print] ?? const []).any((id) => messages[id]!.date.difference(m.date).abs() < const Duration(days: 1));
 
   /// Takes in what is new among [raw]. [live] messages have just arrived, and are told about.
-  Future<List<Msg>> ingest(List<RawMessage> raw, {String source = 'inbox', bool live = false, bool show = false}) => _inTurn(() async {
+  Future<List<Msg>> ingest(List<RawMessage> raw, {String source = 'inbox', bool live = false, bool show = false}) =>
+      _inTurn(() async {
         final s = Scan()..total = raw.length;
         if (show) {
           scan = s;
@@ -289,7 +338,9 @@ class AppModel extends ChangeNotifier {
         for (var r in all) {
           s.done++;
           if (r.sender.isEmpty) {
-            if (bankOfBody(r.body, engine.banks) case final b? when b.senders.isNotEmpty) r = RawMessage(sender: b.senders.first, body: r.body, date: r.date);
+            if (bankOfBody(r.body, engine.banks) case final b? when b.senders.isNotEmpty) {
+              r = RawMessage(sender: b.senders.first, body: r.body, date: r.date);
+            }
           }
           final print = fingerprint(r.sender, r.body);
           if (r.body.trim().isEmpty || _known(r, print)) continue;
@@ -300,7 +351,17 @@ class AppModel extends ChangeNotifier {
             continue;
           }
           final id = messages.containsKey(print) ? '$print-${r.date.millisecondsSinceEpoch}' : print;
-          final m = Msg(id: id, sender: r.sender, body: r.body, date: r.date, source: source, status: o.status, bank: o.bank?.id, reason: o.reason, parsed: o.parsed);
+          final m = Msg(
+            id: id,
+            sender: r.sender,
+            body: r.body,
+            date: r.date,
+            source: source,
+            status: o.status,
+            bank: o.bank?.id,
+            reason: o.reason,
+            parsed: o.parsed,
+          );
           if (o.learned != null) s.learned++;
           news.addAll(_eventsOf(o));
           switch (o.status) {
@@ -335,12 +396,26 @@ class AppModel extends ChangeNotifier {
       });
 
   List<Event> _eventsOf(Outcome o) => [
-        if (o.newBank != null) Event(now, 'bank', 'Found ${o.newBank!.name}', 'Its messages are read from now on. You can turn it off under Manage.'),
-        if (o.learned != null)
-          Event(now, o.replaced == null ? 'new' : 'changed', o.replaced == null ? 'New kind of message from ${o.bank!.label}' : '${o.bank!.label} changed a message',
-              '${o.learned!.note == null ? '' : '${o.learned!.note}. '}An extractor for it was written, and it works.',
-              extractor: o.learned!.key),
-      ];
+    if (o.newBank != null)
+      Event(
+        now,
+        'bank',
+        tr('Found {0}', [o.newBank!.name]),
+        tr('Its messages are read from now on. You can turn it off under Manage.'),
+      ),
+    if (o.learned != null)
+      Event(
+        now,
+        o.replaced == null ? 'new' : 'changed',
+        o.replaced == null
+            ? tr('New kind of message from {0}', [o.bank!.label])
+            : tr('{0} changed a message', [o.bank!.label]),
+        tr('{0}An extractor for it was written, and it works.', [
+          o.learned!.note == null ? '' : '${o.learned!.note}. ',
+        ]),
+        extractor: o.learned!.key,
+      ),
+  ];
 
   Future<void> _addEvents(List<Event> l) async {
     if (l.isEmpty) return;
@@ -349,11 +424,17 @@ class AppModel extends ChangeNotifier {
   }
 
   Future<void> _saveEngine() async {
-    final own = {for (final e in engine.extractors) if (e.origin != Origin.pack || !e.enabled) e.key: e.toJson()};
+    final own = {
+      for (final e in engine.extractors)
+        if (e.origin != Origin.pack || !e.enabled) e.key: e.toJson(),
+    };
     final old = (await _store.all(C.extractors)).keys.toSet();
     await _store.put(C.extractors, own);
     await _store.delete(C.extractors, old.difference(own.keys.toSet()));
-    await _store.put(C.banks, {for (final b in engine.banks) if (b.discovered) b.id: b.toJson()});
+    await _store.put(C.banks, {
+      for (final b in engine.banks)
+        if (b.discovered) b.id: b.toJson(),
+    });
   }
 
   /// Messages that Android handed over as they came.
@@ -369,20 +450,29 @@ class AppModel extends ChangeNotifier {
     inboxAllowed = await Native.instance.canReadSms();
     if (!inboxAllowed) return;
     final last = (await _store.all(C.meta))['inbox']?['date'] as num?;
-    final since = everything || last == null ? DateTime.fromMillisecondsSinceEpoch(0) : DateTime.fromMillisecondsSinceEpoch(last.round()).subtract(const Duration(days: 2));
+    final since = everything || last == null
+        ? DateTime.fromMillisecondsSinceEpoch(0)
+        : DateTime.fromMillisecondsSinceEpoch(last.round()).subtract(const Duration(days: 2));
     final start = now;
     final raw = await Native.instance.readInbox(since);
     await ingest(raw, show: show);
-    await _store.put(C.meta, {'inbox': {'date': start.millisecondsSinceEpoch}});
+    await _store.put(C.meta, {
+      'inbox': {'date': start.millisecondsSinceEpoch},
+    });
   }
 
   /// Text from elsewhere: pasted, shared, or a file.
-  Future<List<Msg>> importText(String text) => ingest(readMessages(text, banks: engine.banks, now: now), source: 'import', show: false);
+  Future<List<Msg>> importText(String text) => ingest(
+    readMessages(text, banks: engine.banks, now: now),
+    source: 'import',
+    show: false,
+  );
 
   Future<void> _readAgain(bool Function(Msg) which) async {
     final docs = <String, Doc>{};
     final clock = Stopwatch()..start();
-    final all = messages.values.where((m) => !m.manual && !m.decided && which(m)).toList()..sort((a, b) => a.date.compareTo(b.date));
+    final all = messages.values.where((m) => !m.manual && !m.decided && which(m)).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
     for (final m in all) {
       final o = engine.process(RawMessage(sender: m.sender, body: m.body, date: m.date));
       m
@@ -402,10 +492,10 @@ class AppModel extends ChangeNotifier {
 
   /// Forgets the extractors that were learned, and reads every message again.
   Future<void> relearn() => _inTurn(() async {
-        engine.extractors = engine.extractors.where((e) => e.origin != Origin.learned).toList();
-        await _readAgain((_) => true);
-        _rebuild();
-      });
+    engine.extractors = engine.extractors.where((e) => e.origin != Origin.learned).toList();
+    await _readAgain((_) => true);
+    _rebuild();
+  });
 
   // ---- telling
 
@@ -416,10 +506,10 @@ class AppModel extends ChangeNotifier {
     return (
       '$n · ${t.title}',
       [
-        t.own ? 'Between your accounts' : t.category.name,
+        t.own ? tr('Between your accounts') : t.category.label,
         nameOf(t.account),
-        if (t.fees > 0 && t.p.kind != Kind.fee) 'fee ${money(t.fees)}',
-        if (t.p.balance != null) 'balance ${money(t.p.balance!)}',
+        if (t.fees > 0 && t.p.kind != Kind.fee) tr('fee {0}', [money(t.fees)]),
+        if (t.p.balance != null) tr('balance {0}', [money(t.p.balance!)]),
       ].join(' · '),
     );
   }
@@ -430,7 +520,14 @@ class AppModel extends ChangeNotifier {
     if (settings.notifyTransactions) {
       for (final t in ledger.txns.where((t) => ids.contains(t.id))) {
         final (title, body) = describeTxn(t);
-        await n.notify(id: _id(t.id), channel: 'transactions', title: title, body: body, payload: 'txn:${t.id}', bank: t.account.bank.id);
+        await n.notify(
+          id: _id(t.id),
+          channel: 'transactions',
+          title: title,
+          body: body,
+          payload: 'txn:${t.id}',
+          bank: t.account.bank.id,
+        );
       }
     }
     if (settings.notifyFormats) {
@@ -438,7 +535,13 @@ class AppModel extends ChangeNotifier {
         await n.notify(id: _id(e.title), channel: 'extractors', title: e.title, body: e.text, payload: 'extractors');
       }
       for (final m in fresh.where((m) => m.status == Status.review)) {
-        await n.notify(id: _id(m.id), channel: 'extractors', title: 'A message from ${m.sender} needs a look', body: 'It may be a transaction, but Lemad is not sure.', payload: 'review');
+        await n.notify(
+          id: _id(m.id),
+          channel: 'extractors',
+          title: tr('A message from {0} needs a look', [m.sender]),
+          body: tr('It may be a transaction, but Lemad is not sure.'),
+          payload: 'review',
+        );
       }
     }
     if (settings.notifyBudgets) {
@@ -455,9 +558,9 @@ class AppModel extends ChangeNotifier {
     final out = <(String, String)>[];
     void check(String name, int? budget, int a, int b) {
       if (budget == null || budget <= 0) return;
-      for (final (share, text) in [(100, 'is used up'), (80, 'is almost used up')]) {
+      for (final (share, text) in [(100, tr('is used up')), (80, tr('is almost used up'))]) {
         if (a * 100 < budget * share && b * 100 >= budget * share) {
-          out.add(('$name $text', '${money(b)} of ${money(budget)} spent in ${m.name}.'));
+          out.add(('$name $text', tr('{0} of {1} spent in {2}.', [money(b), money(budget), m.name])));
           return;
         }
       }
@@ -465,9 +568,9 @@ class AppModel extends ChangeNotifier {
 
     Map<String, int> by(MonthReport r) => {for (final s in r.categories(Side.expense)) s.of.id: s.amount};
     final x = by(was), y = by(i);
-    check('Your budget', settings.budget, was.totals.spent, i.totals.spent);
+    check(tr('Your budget'), settings.budget, was.totals.spent, i.totals.spent);
     for (final c in categories) {
-      check('The budget for ${c.name}', c.budget, x[c.id] ?? 0, y[c.id] ?? 0);
+      check(tr('The budget for {0}', [c.label]), c.budget, x[c.id] ?? 0, y[c.id] ?? 0);
     }
     return out;
   }
@@ -477,14 +580,16 @@ class AppModel extends ChangeNotifier {
     final t = Totals();
     final all = ledger.txns.where((x) => dayOf(x.date) == dayOf(day)).toList();
     all.forEach(t.add);
-    if (all.isEmpty) return ('A quiet day', 'Nothing came in and nothing went out.');
-    final top = all.where((x) => x.spent > 0 && x.counts).fold<Txn?>(null, (a, b) => a == null || b.spent > a.spent ? b : a);
+    if (all.isEmpty) return (tr('A quiet day'), tr('Nothing came in and nothing went out.'));
+    final top = all
+        .where((x) => x.spent > 0 && x.counts)
+        .fold<Txn?>(null, (a, b) => a == null || b.spent > a.spent ? b : a);
     return (
-      'Today: ${money(t.spent)} out, ${money(t.earned)} in',
+      tr('Today: {0} out, {1} in', [money(t.spent), money(t.earned)]),
       [
-        '${all.length} transaction${all.length == 1 ? '' : 's'}',
-        if (t.fees > 0) '${money(t.fees)} in fees',
-        if (top != null) 'most to ${top.title}, ${money(top.spent)}',
+        tr('{0} transaction{1}', [all.length, all.length == 1 ? '' : 's']),
+        if (t.fees > 0) tr('{0} in fees', [money(t.fees)]),
+        if (top != null) tr('most to {0}, {1}', [top.title, money(top.spent)]),
       ].join(' · '),
     );
   }
@@ -496,7 +601,10 @@ class AppModel extends ChangeNotifier {
   }
 
   /// The alarm also looks for missed messages and updates, so it stays on without the summary.
-  Future<void> applySchedule() => Native.instance.schedule(on: settings.onboarded && (settings.notifyDaily || Native.android), minute: settings.dailyMinute);
+  Future<void> applySchedule() => Native.instance.schedule(
+    on: settings.onboarded && (settings.notifyDaily || Native.android),
+    minute: settings.dailyMinute,
+  );
 
   // ---- changing
 
@@ -565,66 +673,80 @@ class AppModel extends ChangeNotifier {
   }
 
   Future<void> putBank(Bank b) => _inTurn(() async {
-        engine.putBank(b);
-        await _store.put(C.banks, {b.id: b.toJson()});
-        await _readAgain((m) => m.bank == b.id || m.status == Status.unknown || m.reason == 'bank off');
-        _rebuild();
-        // A new sender may have written before.
-        unawaited(catchUp(everything: true));
-      });
+    engine.putBank(b);
+    await _store.put(C.banks, {b.id: b.toJson()});
+    await _readAgain((m) => m.bank == b.id || m.status == Status.unknown || m.reason == 'bank off');
+    _rebuild();
+    // A new sender may have written before.
+    unawaited(catchUp(everything: true));
+  });
 
   /// Someone looked at a message: [parsed] says what it is, and null that it is nothing.
-  Future<void> decide(Msg m, Parsed? parsed) => _put(m
-    ..decided = true
-    ..status = parsed == null ? Status.ignored : Status.transaction
-    ..reason = parsed == null ? 'dismissed' : null
-    ..parsed = parsed ?? m.parsed);
+  Future<void> decide(Msg m, Parsed? parsed) => _put(
+    m
+      ..decided = true
+      ..status = parsed == null ? Status.ignored : Status.transaction
+      ..reason = parsed == null ? 'dismissed' : null
+      ..parsed = parsed ?? m.parsed,
+  );
 
   /// For a message that does not say which bank it is from.
   Future<void> cameFrom(Msg m, Bank b) => _inTurn(() async {
-        m.sender = b.senders.first;
-        await _readAgain((x) => x.id == m.id);
-        _rebuild();
-      });
+    m.sender = b.senders.first;
+    await _readAgain((x) => x.id == m.id);
+    _rebuild();
+  });
 
   Future<void> undecide(Msg m) => _inTurn(() async {
-        m.decided = false;
-        await _readAgain((x) => x.id == m.id);
-        _rebuild();
-      });
+    m.decided = false;
+    await _readAgain((x) => x.id == m.id);
+    _rebuild();
+  });
 
   Future<void> putExtractor(Extractor e, {String? instead}) => _inTurn(() async {
-        if (instead != null && instead != e.key) engine.remove(instead);
-        engine.put(e);
-        await _readAgain((m) => m.bank == e.bank);
-        await _saveEngine();
-        _rebuild();
-      });
+    if (instead != null && instead != e.key) engine.remove(instead);
+    engine.put(e);
+    await _readAgain((m) => m.bank == e.bank);
+    await _saveEngine();
+    _rebuild();
+  });
 
   Future<void> removeExtractor(Extractor e) => _inTurn(() async {
-        engine.remove(e.key);
-        await _readAgain((m) => m.bank == e.bank);
-        await _saveEngine();
-        _rebuild();
-      });
+    engine.remove(e.key);
+    await _readAgain((m) => m.bank == e.bank);
+    await _saveEngine();
+    _rebuild();
+  });
 
   /// Which messages of its bank an extractor would read.
   List<Msg> matches(Extractor e) => e.problem != null
       ? const []
       : messages.values.where((m) => m.bank == e.bank && !m.manual && e.match(normalize(m.body)) != null).toList();
 
-  Future<void> addCash({required Flow flow, required int amount, required String name, required String category, required DateTime date, String? note}) async {
+  Future<void> addCash({
+    required Flow flow,
+    required int amount,
+    required String name,
+    required String category,
+    required DateTime date,
+    String? note,
+  }) async {
     final id = 'cash-${now.microsecondsSinceEpoch}';
     final m = Msg(
       id: id,
-      sender: 'Cash',
+      sender: tr('Cash'),
       body: '',
       date: date,
       source: 'manual',
       status: Status.transaction,
       bank: 'cash',
       decided: true,
-      parsed: Parsed(flow: flow, kind: flow == Flow.incoming ? Kind.transfer : Kind.purchase, amount: amount, party: name.isEmpty ? null : name),
+      parsed: Parsed(
+        flow: flow,
+        kind: flow == Flow.incoming ? Kind.transfer : Kind.purchase,
+        amount: amount,
+        party: name.isEmpty ? null : name,
+      ),
       edits: Edits(category: category, note: note),
     );
     messages[id] = m;
@@ -642,20 +764,34 @@ class AppModel extends ChangeNotifier {
 
   /// A pack from GitHub. True if it was newer.
   Future<bool> usePack(Doc json) => _inTurn(() async {
-        final p = Pack.fromJson(json);
-        if (p.version < packVersion || p.banks.isEmpty || p.extractors.isEmpty) return false;
-        if (jsonEncode(_pack) == jsonEncode(json)) return false;
-        final old = Pack.fromJson(_pack), known = {for (final e in old.extractors) (e.key, e.format)};
-        final fresh = p.extractors.where((e) => !known.contains((e.key, e.format))).length;
-        await _store.put(C.meta, {'pack': json, 'packVersion': {'version': p.version}});
-        packVersion = p.version;
-        _pack = json;
-        await _useEngine(p);
-        await _readAgain((_) => true);
-        await _addEvents([Event(now, 'pack', 'Extractors were updated', '${fresh == 0 ? '' : '$fresh new or changed. '}Lemad now knows ${p.extractors.length} formats of ${p.banks.length} banks.')]);
-        _rebuild();
-        return true;
-      });
+    final p = Pack.fromJson(json);
+    if (p.version < packVersion || p.banks.isEmpty || p.extractors.isEmpty) return false;
+    if (jsonEncode(_pack) == jsonEncode(json)) return false;
+    final old = Pack.fromJson(_pack), known = {for (final e in old.extractors) (e.key, e.format)};
+    final fresh = p.extractors.where((e) => !known.contains((e.key, e.format))).length;
+    await _store.put(C.meta, {
+      'pack': json,
+      'packVersion': {'version': p.version},
+    });
+    packVersion = p.version;
+    _pack = json;
+    await _useEngine(p);
+    await _readAgain((_) => true);
+    await _addEvents([
+      Event(
+        now,
+        'pack',
+        tr('Extractors were updated'),
+        tr('{0}Lemad now knows {1} formats of {2} banks.', [
+          fresh == 0 ? '' : tr('{0} new or changed. ', [fresh]),
+          p.extractors.length,
+          p.banks.length,
+        ]),
+      ),
+    ]);
+    _rebuild();
+    return true;
+  });
 
   /// What the pack in use was read from.
   Doc _pack = const {};
@@ -675,7 +811,15 @@ class AppModel extends ChangeNotifier {
     final all = [
       for (final e in (json['extractors'] as List).cast<Map<Object?, Object?>>())
         if (!add.any((a) => a.id == e['id'] && a.bank == e['bank'] && a.version == e['version'])) e,
-      for (final e in add) {'id': e.id, 'bank': e.bank, 'version': e.version, 'flow': e.flow.name, if (e.kind != null) 'kind': e.kind!.name, 'format': e.format},
+      for (final e in add)
+        {
+          'id': e.id,
+          'bank': e.bank,
+          'version': e.version,
+          'flow': e.flow.name,
+          if (e.kind != null) 'kind': e.kind!.name,
+          'format': e.format,
+        },
     ];
     json
       ..['version'] = (json['version'] as num).round() + (add.isEmpty ? 0 : 1)
@@ -697,15 +841,22 @@ class AppModel extends ChangeNotifier {
       });
     }
     await catchUp(everything: true, show: true);
-    return Redo(messages: messages.values.where((m) => !m.manual).length, found: messages.length - had, before: before, after: ledger.txns.length, open: toReview.length, formats: engine.extractors.length);
+    return Redo(
+      messages: messages.values.where((m) => !m.manual).length,
+      found: messages.length - had,
+      before: before,
+      after: ledger.txns.length,
+      open: toReview.length,
+      formats: engine.extractors.length,
+    );
   }
 
   // ---- checking
 
   List<Failed> get failures => [
-        for (final m in messages.values)
-          if (m.reason == 'failed' && m.status != Status.transaction) Failed(m.id, m.body, m.date),
-      ]..sort((a, b) => b.date.compareTo(a.date));
+    for (final m in messages.values)
+      if (m.reason == 'failed' && m.status != Status.transaction) Failed(m.id, m.body, m.date),
+  ]..sort((a, b) => b.date.compareTo(a.date));
 
   List<Checked> check(String query) => checkPayment(query, ledger.txns, failures);
 
@@ -716,12 +867,17 @@ class AppModel extends ChangeNotifier {
   bool shares(Category c) => settings.shareCategories?.contains(c.id) ?? true;
 
   /// What this phone tells the others.
-  Person get myself => Person.of(ledger.txns, id: settings.shareId ?? '', name: settings.shareName ?? '', now: now, shares: shares);
+  Person get myself =>
+      Person.of(ledger.txns, id: settings.shareId ?? '', name: settings.shareName ?? '', now: now, shares: shares);
 
   Future<void> putPerson(Person p) async {
-    if (p.id == settings.shareId) throw const FormatException('This is your own code. Send it to the others, and take theirs in here.');
+    if (p.id == settings.shareId) {
+      throw FormatException(tr('This is your own code. Send it to the others, and take theirs in here.'));
+    }
     final old = people.where((x) => x.id == p.id).firstOrNull;
-    if (old != null && old.sent.isAfter(p.sent)) throw FormatException('You already have something newer from ${old.name}.');
+    if (old != null && old.sent.isAfter(p.sent)) {
+      throw FormatException(tr('You already have something newer from {0}.', [old.name]));
+    }
     await _putPeople([...people.where((x) => x.id != p.id), p]);
   }
 
@@ -729,7 +885,11 @@ class AppModel extends ChangeNotifier {
 
   Future<void> _putPeople(List<Person> l) async {
     people = l..sort((a, b) => a.name.compareTo(b.name));
-    await _store.put(C.meta, {'people': {'all': [for (final p in people) p.toJson()]}});
+    await _store.put(C.meta, {
+      'people': {
+        'all': [for (final p in people) p.toJson()],
+      },
+    });
     notifyListeners();
   }
 
@@ -741,56 +901,63 @@ class AppModel extends ChangeNotifier {
   Future<void> tried(bool ok) async {
     _wrong = ok ? 0 : _wrong + 1;
     lockedUntil = ok ? DateTime(0) : now.add(waitAfter(_wrong));
-    await _store.put(C.meta, {'lock': {'wrong': _wrong, 'until': lockedUntil.millisecondsSinceEpoch}});
+    await _store.put(C.meta, {
+      'lock': {'wrong': _wrong, 'until': lockedUntil.millisecondsSinceEpoch},
+    });
   }
 
   // ---- keeping
 
   Future<String> backup() async => jsonEncode({
-        'lemad': 1,
-        'date': now.toIso8601String(),
-        for (final c in C.every)
-          c: {
-            for (final e in (await _store.all(c)).entries)
-              // The PIN belongs to this device.
-              e.key: c == C.meta && e.key == 'settings' ? ({...e.value}..removeWhere((k, _) => const {'pin', 'salt', 'biometric'}.contains(k))) : e.value,
-          },
-      });
+    'lemad': 1,
+    'date': now.toIso8601String(),
+    for (final c in C.every)
+      c: {
+        for (final e in (await _store.all(c)).entries)
+          // The PIN belongs to this device.
+          e.key: c == C.meta && e.key == 'settings'
+              ? ({...e.value}..removeWhere((k, _) => const {'pin', 'salt', 'biometric'}.contains(k)))
+              : e.value,
+      },
+  });
 
   /// Replaces everything by a backup. Throws a [FormatException] if it is none, and then leaves everything as it was.
   Future<void> restore(String text) => _inTurn(() async {
-        final Object? j;
-        try {
-          j = jsonDecode(text);
-        } on FormatException {
-          throw const FormatException('This file is no backup of Lemad.');
-        }
-        if (j is! Map || j['lemad'] is! num) throw const FormatException('This file is no backup of Lemad.');
-        if ((j['lemad'] as num) > 1) throw const FormatException('This backup is from a newer version of Lemad.');
-        final data = <String, Map<String, Doc>>{};
-        try {
-          for (final c in C.every) {
-            data[c] = {for (final e in ((j[c] ?? const <String, Object?>{}) as Map).entries) e.key as String: (e.value as Map).cast<String, Object?>()};
-          }
-          data[C.messages]!.forEach(Msg.fromJson);
-          data[C.extractors]!.values.forEach(Extractor.fromJson);
-          data[C.categories]!.values.forEach(Category.fromJson);
-        } on Object {
-          throw const FormatException('This backup is damaged.');
-        }
-        final pin = settings;
-        final s = Settings(data[C.meta]!['settings'])
-          ..pin = pin.pin
-          ..salt = pin.salt
-          ..biometric = pin.biometric
-          ..onboarded = true;
-        data[C.meta]!['settings'] = s.toJson();
-        for (final c in C.every) {
-          await _store.clear(c);
-          await _store.put(c, data[c]!);
-        }
-        await load();
-      });
+    final Object? j;
+    try {
+      j = jsonDecode(text);
+    } on FormatException {
+      throw FormatException(tr('This file is no backup of Lemad.'));
+    }
+    if (j is! Map || j['lemad'] is! num) throw FormatException(tr('This file is no backup of Lemad.'));
+    if ((j['lemad'] as num) > 1) throw FormatException(tr('This backup is from a newer version of Lemad.'));
+    final data = <String, Map<String, Doc>>{};
+    try {
+      for (final c in C.every) {
+        data[c] = {
+          for (final e in ((j[c] ?? const <String, Object?>{}) as Map).entries)
+            e.key as String: (e.value as Map).cast<String, Object?>(),
+        };
+      }
+      data[C.messages]!.forEach(Msg.fromJson);
+      data[C.extractors]!.values.forEach(Extractor.fromJson);
+      data[C.categories]!.values.forEach(Category.fromJson);
+    } on Object {
+      throw FormatException(tr('This backup is damaged.'));
+    }
+    final pin = settings;
+    final s = Settings(data[C.meta]!['settings'])
+      ..pin = pin.pin
+      ..salt = pin.salt
+      ..biometric = pin.biometric
+      ..onboarded = true;
+    data[C.meta]!['settings'] = s.toJson();
+    for (final c in C.every) {
+      await _store.clear(c);
+      await _store.put(c, data[c]!);
+    }
+    await load();
+  });
 
   String csv() {
     String cell(Object? v) {
@@ -805,18 +972,30 @@ class AppModel extends ChangeNotifier {
       'Date,Account,Direction,Kind,Name,Category,Amount,Service fee,VAT,Disaster levy,Balance,Reference,Counted,Note',
       for (final t in ledger.txns)
         [
-          t.date.toIso8601String().substring(0, 19).replaceFirst('T', ' '), nameOf(t.account), t.incoming ? 'in' : 'out', t.p.kind.name, t.title, t.category.name, //
-          m(t.p.amount), m(t.p.fee + t.hiddenFee), m(t.p.vat), m(t.p.levy), t.p.balance == null ? '' : m(t.p.balance!), t.p.ref, t.counts ? 'yes' : 'no', t.note,
+          t.date.toIso8601String().substring(0, 19).replaceFirst('T', ' '),
+          nameOf(t.account),
+          t.incoming ? 'in' : 'out',
+          t.p.kind.name,
+          t.title,
+          t.category.label, //
+          m(t.p.amount),
+          m(t.p.fee + t.hiddenFee),
+          m(t.p.vat),
+          m(t.p.levy),
+          t.p.balance == null ? '' : m(t.p.balance!),
+          t.p.ref,
+          t.counts ? 'yes' : 'no',
+          t.note,
         ].map(cell).join(','),
     ].join('\n');
   }
 
   Future<void> eraseAll() => _inTurn(() async {
-        for (final c in C.every) {
-          await _store.clear(c);
-        }
-        await load();
-      });
+    for (final c in C.every) {
+      await _store.clear(c);
+    }
+    await load();
+  });
 
   // ---- a look around
 
@@ -830,7 +1009,14 @@ class AppModel extends ChangeNotifier {
       ..onboarded = true
       ..pin = null
       ..budget = 3000000;
-    categories = [for (final c in categories) c.id == 'food' ? c.copyWith(budget: 400000) : c.id == 'transport' ? c.copyWith(budget: 250000) : c];
+    categories = [
+      for (final c in categories)
+        c.id == 'food'
+            ? c.copyWith(budget: 400000)
+            : c.id == 'transport'
+            ? c.copyWith(budget: 250000)
+            : c,
+    ];
     await ingest(sampleMessages(now), source: 'demo');
   }
 

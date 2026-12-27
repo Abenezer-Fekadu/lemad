@@ -50,19 +50,38 @@ class Native {
   Future<bool> canNotify() async => await _ask<bool>('canNotify') ?? false;
   Future<bool> askNotify() async => await _ask<bool>('askNotify') ?? false;
 
-  Future<List<RawMessage>> readInbox(DateTime since) async => _messages(await _ask<List<Object?>>('readInbox', since.millisecondsSinceEpoch));
+  Future<List<RawMessage>> readInbox(DateTime since) async =>
+      _messages(await _ask<List<Object?>>('readInbox', since.millisecondsSinceEpoch));
 
   /// Messages that arrived and that the app has not taken yet.
   Future<List<RawMessage>> drain() async => _messages(await _ask<List<Object?>>('drain'));
 
   List<RawMessage> _messages(List<Object?>? l) => [
-        for (final m in (l ?? const []).cast<Map<Object?, Object?>>())
-          RawMessage(sender: m['sender'] as String, body: m['body'] as String, date: DateTime.fromMillisecondsSinceEpoch(m['date'] as int)),
-      ];
+    for (final m in (l ?? const []).cast<Map<Object?, Object?>>())
+      RawMessage(
+        sender: m['sender'] as String,
+        body: m['body'] as String,
+        date: DateTime.fromMillisecondsSinceEpoch(m['date'] as int),
+      ),
+  ];
 
-  Future<void> notify({required int id, required String channel, required String title, required String body, String? payload, String? bank}) =>
-      _ask<void>('notify', {'id': id, 'channel': channel, 'title': title, 'body': body, 'payload': payload, 'bank': bank});
-  Future<void> schedule({required bool on, required int minute}) => _ask<void>('schedule', {'on': on, 'minute': minute});
+  Future<void> notify({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    String? payload,
+    String? bank,
+  }) => _ask<void>('notify', {
+    'id': id,
+    'channel': channel,
+    'title': title,
+    'body': body,
+    'payload': payload,
+    'bank': bank,
+  });
+  Future<void> schedule({required bool on, required int minute}) =>
+      _ask<void>('schedule', {'on': on, 'minute': minute});
   Future<void> secure(bool on) async => android ? _ask<void>('secure', on) : null;
   Future<void> appSettings() => _ask<bool>('appSettings');
   Future<bool> open(String url) async => kIsWeb ? web.open(url) : await _ask<bool>('open', url) ?? false;

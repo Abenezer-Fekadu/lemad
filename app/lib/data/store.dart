@@ -1,4 +1,7 @@
-import 'store_memory.dart' if (dart.library.io) 'store_sqlite.dart' if (dart.library.js_interop) 'store_web.dart' as platform;
+import 'store_memory.dart'
+    if (dart.library.io) 'store_sqlite.dart'
+    if (dart.library.js_interop) 'store_web.dart'
+    as platform;
 
 typedef Doc = Map<String, Object?>;
 
@@ -15,6 +18,13 @@ abstract class Store {
 }
 
 abstract final class C {
-  static const messages = 'messages', extractors = 'extractors', banks = 'banks', categories = 'categories', rules = 'rules', accounts = 'accounts', meta = 'meta', events = 'events';
+  static const messages = 'messages',
+      extractors = 'extractors',
+      banks = 'banks',
+      categories = 'categories',
+      rules = 'rules',
+      accounts = 'accounts',
+      meta = 'meta',
+      events = 'events';
   static const every = [messages, extractors, banks, categories, rules, accounts, meta, events];
 }

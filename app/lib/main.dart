@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:lemad_engine/lemad_engine.dart' show tr;
+
+import 'data/language.dart';
 import 'data/model.dart';
 import 'platform/native.dart';
 import 'platform/updates.dart';
@@ -13,12 +16,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(() async* {
-    const fonts = {'Hanken Grotesk': 'HankenGrotesk', 'Bricolage Grotesque': 'BricolageGrotesque', 'Nunito': 'Nunito', 'Fraunces': 'Fraunces', 'Space Grotesk': 'SpaceGrotesk', 'Sora': 'Sora'};
+    const fonts = {
+      'Hanken Grotesk': 'HankenGrotesk',
+      'Bricolage Grotesque': 'BricolageGrotesque',
+      'Nunito': 'Nunito',
+      'Fraunces': 'Fraunces',
+      'Space Grotesk': 'SpaceGrotesk',
+      'Sora': 'Sora',
+      'Noto Sans Ethiopic': 'NotoSansEthiopic',
+    };
     for (final MapEntry(key: name, value: file) in fonts.entries) {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/$file-OFL.txt'));
     }
   });
   final model = await AppModel.open();
+  await useLanguage(model.settings.language);
   runApp(LemadApp(model: model, updates: Updates()));
 }
 
@@ -30,6 +42,7 @@ Future<void> background(List<String> arguments) async {
   try {
     final model = await AppModel.open();
     if (!model.settings.onboarded) return;
+    await useLanguage(model.settings.language);
     await model.takeArrived();
     if (arguments.firstOrNull == 'daily') {
       await model.catchUp();
@@ -39,7 +52,13 @@ Future<void> background(List<String> arguments) async {
       if (model.settings.autoUpdate) {
         await updates.check(quiet: true);
         if (updates.state == UpdateState.available) {
-          await Native.instance.notify(id: 4, channel: 'updates', title: 'Lemad ${updates.release!.version} is here', body: 'Tap to install it.', payload: 'update');
+          await Native.instance.notify(
+            id: 4,
+            channel: 'updates',
+            title: tr('Lemad {0} is here', [updates.release!.version]),
+            body: tr('Tap to install it.'),
+            payload: 'update',
+          );
         }
       }
     }

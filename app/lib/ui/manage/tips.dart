@@ -1,3 +1,4 @@
+import 'package:lemad_engine/lemad_engine.dart' show tr;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
@@ -24,54 +25,190 @@ class TipsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.hues;
     Widget tip(IconData icon, int color, String title, String text, [Widget? page]) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Panel(
-            onTap: page == null ? null : () => context.go<void>(page),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Badge2(icon, h.palette[color]),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        onTap: page == null ? null : () => context.go<void>(page),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Badge2(icon, h.palette[color]),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(title, style: context.text.titleMedium),
                   const SizedBox(height: 2),
                   Text(text, style: context.text.bodyMedium!.copyWith(color: h.soft)),
-                  if (page != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Show me', style: context.text.labelMedium!.copyWith(color: h.accent))),
-                ]),
+                  if (page != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(tr('Show me'), style: context.text.labelMedium!.copyWith(color: h.accent)),
+                    ),
+                ],
               ),
-            ]),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Page2(
+      title: tr('Good to know'),
+      lead: tr('Things that Lemad can do and that are easy to miss.'),
+      children: [
+        Head(tr('With a finger'), padding: EdgeInsets.fromLTRB(4, 0, 4, 10)),
+        tip(
+          Icons.swipe_rounded,
+          0,
+          tr('Slide along the bar'),
+          tr('Put a finger on the bar below and move it. The pages follow.'),
+        ),
+        tip(
+          Icons.touch_app_rounded,
+          6,
+          tr('Hold a part of the bar'),
+          tr('Home hides your amounts, Activity adds cash, Insights opens the fees, and Manage opens the look.'),
+        ),
+        tip(
+          Icons.bar_chart_rounded,
+          1,
+          tr('Touch any chart'),
+          tr('It says what that day or month was. Touch the label to open its transactions.'),
+        ),
+        tip(
+          Icons.water_rounded,
+          0,
+          tr('Play with the charts'),
+          tr(
+            'Run a finger around the ring, touch a stream of the river twice to open it, and stir what is left of your budget.',
           ),
-        );
-    return Page2(title: 'Good to know', lead: 'Things that Lemad can do and that are easy to miss.', children: [
-      const Head('With a finger', padding: EdgeInsets.fromLTRB(4, 0, 4, 10)),
-      tip(Icons.swipe_rounded, 0, 'Slide along the bar', 'Put a finger on the bar below and move it. The pages follow.'),
-      tip(Icons.touch_app_rounded, 6, 'Hold a part of the bar', 'Home hides your amounts, Activity adds cash, Insights opens the fees, and Manage opens the look.'),
-      tip(Icons.bar_chart_rounded, 1, 'Touch any chart', 'It says what that day or month was. Touch the label to open its transactions.'),
-      tip(Icons.water_rounded, 0, 'Play with the charts', 'Run a finger around the ring, touch a stream of the river twice to open it, and stir what is left of your budget.'),
-      if (Native.hasInbox) tip(Icons.refresh_rounded, 2, 'Pull the home page down', 'It looks for messages that were missed.'),
-      tip(Icons.dashboard_customize_rounded, 3, 'Arrange the home page', 'Hold a card to move it, or turn it off.', const HomeLayoutPage()),
-      const Head('To find things'),
-      tip(Icons.search_rounded, 0, 'Search for more than names', 'An amount like 1,500, a reference, a bank, a kind like airtime, or a word of the message. Several words narrow it down: “cbe food”.', const _Search()),
-      tip(Icons.account_balance_wallet_rounded, 5, 'One account, by category', 'Choose an account in Activity. Its categories appear below, with what each one took.', const AccountsPage()),
-      tip(Icons.event_repeat_rounded, 6, 'What is still to come', 'The calendar knows what returns every month, and marks the day it is expected.', const CalendarPage()),
-      tip(Icons.verified_rounded, 2, 'Was it really paid?', 'Paste a receipt or a reference. Lemad looks whether your bank wrote about it.', const CheckPage()),
-      tip(Icons.percent_rounded, 3, 'Fees that nobody mentions', 'Some banks take a fee without a word. Lemad finds it in the balance.', const FeesPage()),
-      const Head('To make it yours'),
-      tip(Icons.sell_rounded, 4, 'Teach a category once', 'Change the category of a transaction and choose all of them. That name always goes there.', const RulesPage()),
-      tip(Icons.data_object_rounded, 0, 'Teach a message', 'Open a message that was read wrongly, choose what to mark, and tap the words. An extractor is written from it.', const ReviewPage()),
-      tip(Icons.group_rounded, 2, 'A budget for two', 'Share what you spend by category, without names or accounts, and see it together.', const TogetherPage()),
-      tip(Icons.calendar_month_rounded, 5, 'The Ethiopian calendar', 'Months, budgets and charts can follow it.', const AppearancePage()),
-      tip(Icons.text_fields_rounded, 6, 'Another typeface', 'And larger text, nine colours, and three kinds of bar.', const AppearancePage()),
-      const Head('If something is wrong'),
-      tip(Icons.restart_alt_rounded, 1, 'Something was not detected', 'Read everything again. Your own changes stay.', const RestartPage()),
-      tip(Icons.cloud_upload_rounded, 0, 'A bank changed its messages', 'The format that your phone learned can be given to all others.', const PublishPage()),
-      tip(Icons.swap_horiz_rounded, 5, 'A transfer to yourself', 'It counts as neither income nor spending. If Lemad does not see it, open it and turn on Between my accounts.'),
-      if (!kIsWeb) tip(Icons.lock_rounded, 7, 'A look over your shoulder', 'A PIN or a fingerprint opens Lemad, and it stays out of screenshots.', const SecurityPage()),
-    ]);
+        ),
+        if (Native.hasInbox)
+          tip(Icons.refresh_rounded, 2, tr('Pull the home page down'), tr('It looks for messages that were missed.')),
+        tip(
+          Icons.dashboard_customize_rounded,
+          3,
+          tr('Arrange the home page'),
+          tr('Hold a card to move it, or turn it off.'),
+          const HomeLayoutPage(),
+        ),
+        Head(tr('To find things')),
+        tip(
+          Icons.search_rounded,
+          0,
+          tr('Search for more than names'),
+          tr(
+            'An amount like 1,500, a reference, a bank, a kind like airtime, or a word of the message. Several words narrow it down: “cbe food”.',
+          ),
+          const _Search(),
+        ),
+        tip(
+          Icons.account_balance_wallet_rounded,
+          5,
+          tr('One account, by category'),
+          tr('Choose an account in Activity. Its categories appear below, with what each one took.'),
+          const AccountsPage(),
+        ),
+        tip(
+          Icons.event_repeat_rounded,
+          6,
+          tr('What is still to come'),
+          tr('The calendar knows what returns every month, and marks the day it is expected.'),
+          const CalendarPage(),
+        ),
+        tip(
+          Icons.verified_rounded,
+          2,
+          tr('Was it really paid?'),
+          tr('Paste a receipt or a reference. Lemad looks whether your bank wrote about it.'),
+          const CheckPage(),
+        ),
+        tip(
+          Icons.percent_rounded,
+          3,
+          tr('Fees that nobody mentions'),
+          tr('Some banks take a fee without a word. Lemad finds it in the balance.'),
+          const FeesPage(),
+        ),
+        Head(tr('To make it yours')),
+        tip(
+          Icons.sell_rounded,
+          4,
+          tr('Teach a category once'),
+          tr('Change the category of a transaction and choose all of them. That name always goes there.'),
+          const RulesPage(),
+        ),
+        tip(
+          Icons.data_object_rounded,
+          0,
+          tr('Teach a message'),
+          tr(
+            'Open a message that was read wrongly, choose what to mark, and tap the words. An extractor is written from it.',
+          ),
+          const ReviewPage(),
+        ),
+        tip(
+          Icons.group_rounded,
+          2,
+          tr('A budget for two'),
+          tr('Share what you spend by category, without names or accounts, and see it together.'),
+          const TogetherPage(),
+        ),
+        tip(
+          Icons.calendar_month_rounded,
+          5,
+          tr('The Ethiopian calendar'),
+          tr('Months, budgets and charts can follow it.'),
+          const AppearancePage(),
+        ),
+        tip(
+          Icons.text_fields_rounded,
+          6,
+          tr('Another typeface'),
+          tr('And larger text, nine colours, and three kinds of bar.'),
+          const AppearancePage(),
+        ),
+        Head(tr('If something is wrong')),
+        tip(
+          Icons.restart_alt_rounded,
+          1,
+          tr('Something was not detected'),
+          tr('Read everything again. Your own changes stay.'),
+          const RestartPage(),
+        ),
+        tip(
+          Icons.cloud_upload_rounded,
+          0,
+          tr('A bank changed its messages'),
+          tr('The format that your phone learned can be given to all others.'),
+          const PublishPage(),
+        ),
+        tip(
+          Icons.swap_horiz_rounded,
+          5,
+          tr('A transfer to yourself'),
+          tr(
+            'It counts as neither income nor spending. If Lemad does not see it, open it and turn on Between my accounts.',
+          ),
+        ),
+        if (!kIsWeb)
+          tip(
+            Icons.lock_rounded,
+            7,
+            tr('A look over your shoulder'),
+            tr('A PIN or a fingerprint opens Lemad, and it stays out of screenshots.'),
+            const SecurityPage(),
+          ),
+      ],
+    );
   }
 }
 
 class _Search extends StatelessWidget {
   const _Search();
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Search')), body: const ActivityPage());
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr('Search'))),
+    body: const ActivityPage(),
+  );
 }

@@ -45,13 +45,13 @@ class UpdateReceiver : BroadcastReceiver() {
                 val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 // In the background nothing may be opened: the notification leads to the app, which asks again.
                 if (Native.ui == null) {
-                    Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to "A new version is ready", "body" to "Open Lemad to install it.", "payload" to "update"))
+                    Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to context.getString(R.string.update_ready), "body" to context.getString(R.string.update_ready_about), "payload" to "update"))
                 } else {
                     context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {}
-            else -> Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to "The update was not installed", "body" to (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android gave no reason."), "payload" to "update"))
+            else -> Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to context.getString(R.string.update_failed), "body" to (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.no_reason)), "payload" to "update"))
         }
     }
 }

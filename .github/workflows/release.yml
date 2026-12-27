@@ -1,6 +1,7 @@
 name: Release
 
 # A new version in app/pubspec.yaml makes a release: a signed APK for Android and an IPA for iPhones.
+# The bundle for Google Play is made with it, and kept under the run for whoever uploads it there.
 # Every push also updates the web app.
 on:
   push:
@@ -74,10 +75,17 @@ jobs:
           echo "$LEMAD_KEYSTORE_BASE64" | base64 -d > "$LEMAD_KEYSTORE"
           flutter build apk --release --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
           cp build/app/outputs/flutter-apk/app-release.apk lemad-${{ needs.plan.outputs.version }}.apk
+          flutter build appbundle --release --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY --dart-define=LEMAD_STORE=play
+          cp build/app/outputs/bundle/release/app-release.aab lemad-${{ needs.plan.outputs.version }}.aab
       - uses: actions/upload-artifact@v4
         with:
-          name: android
+          name: release-android
           path: app/lemad-*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play
+          path: app/lemad-*.aab
           if-no-files-found: error
 
   # Not signed: AltStore and SideStore sign it with the Apple account of whoever installs it.
@@ -101,7 +109,7 @@ jobs:
           zip -qry lemad-${{ needs.plan.outputs.version }}.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: ios
+          name: release-ios
           path: app/lemad-*.ipa
           if-no-files-found: error
 
@@ -116,6 +124,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: files
+          pattern: release-*
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}

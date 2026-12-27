@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transactions">Transactions</string>
+    <string name="transactions_about">Each transaction as it happens</string>
+    <string name="daily">Daily summary</string>
+    <string name="daily_about">What came in and went out today</string>
+    <string name="budgets">Budgets</string>
+    <string name="budgets_about">When a budget is nearly used up</string>
+    <string name="extractors">Message formats</string>
+    <string name="extractors_about">When a bank changes its messages, or one needs a look</string>
+    <string name="updates">Updates</string>
+    <string name="updates_about">New versions of Lemad</string>
+    <string name="reading">Reading a new message</string>
+    <string name="update_ready">A new version is ready</string>
+    <string name="update_ready_about">Open Lemad to install it.</string>
+    <string name="update_failed">The update was not installed</string>
+    <string name="no_reason">Android gave no reason.</string>
+</resources>

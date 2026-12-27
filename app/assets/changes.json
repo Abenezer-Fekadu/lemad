@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-27",
+    "changes": [
+      "Speaks Amharic, Afaan Oromo and Tigrinya. Choose one when you start, or under Look",
+      "New icons, drawn for Lemad: an eye that really closes, and a round house for home",
+      "Long names are no longer cut, and nothing covers your amounts",
+      "Says exactly what it does with your messages before Android asks you to allow it",
+      "A privacy policy, under About"
+    ]
+  },
+  {
     "version": "1.0.1",
     "date": "2026-12-26",
     "changes": [

@@ -1,6 +1,7 @@
 import 'calendar.dart';
 import 'categories.dart';
 import 'ledger.dart';
+import 'words.dart';
 
 class Totals {
   int earned = 0, spent = 0, fees = 0, count = 0;
@@ -81,7 +82,8 @@ class MonthReport {
   }
 
   /// How many of its days have begun.
-  int daysSoFar(DateTime now) => month.has(now) ? daysBetween(month.start, now) + 1 : (now.isBefore(month.start) ? 0 : month.days);
+  int daysSoFar(DateTime now) =>
+      month.has(now) ? daysBetween(month.start, now) + 1 : (now.isBefore(month.start) ? 0 : month.days);
 }
 
 /// Something worth knowing, in words. [mood] is above zero if it is good.
@@ -91,9 +93,22 @@ class Note {
   final int mood;
 }
 
-const _weekdays = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+List<String> get _weekdays => [
+  tr('Mondays'),
+  tr('Tuesdays'),
+  tr('Wednesdays'),
+  tr('Thursdays'),
+  tr('Fridays'),
+  tr('Saturdays'),
+  tr('Sundays'),
+];
 
-List<Note> describe(MonthReport now, MonthReport before, {required DateTime today, required String Function(int) money}) {
+List<Note> describe(
+  MonthReport now,
+  MonthReport before, {
+  required DateTime today,
+  required String Function(int) money,
+}) {
   final out = <Note>[];
   final t = now.totals;
   if (t.count == 0) return out;
@@ -104,35 +119,76 @@ List<Note> describe(MonthReport now, MonthReport before, {required DateTime toda
   final past = current ? until(before, (d) => d.spent) : before.totals.spent;
   if (past > 0 && t.spent > 0) {
     final change = ((t.spent - past) / past * 100).round();
-    final than = current ? 'you had by this day of ${before.month.name}' : 'in ${before.month.name}';
+    final than = current ? tr('you had by this day of {0}', [before.month.name]) : tr('in {0}', [before.month.name]);
     if (change.abs() < 5) {
-      out.add(Note('trend', 'You spent about as much as $than.'));
+      out.add(Note('trend', tr('You spent about as much as {0}.', [than])));
     } else {
-      final by = change > 300 ? '${(t.spent / past).toStringAsFixed(1)} times as much as' : '${change.abs()}% ${change > 0 ? 'more' : 'less'} than';
-      out.add(Note(change > 0 ? 'up' : 'down', 'You spent $by $than.', change > 0 ? -1 : 1));
+      final by = change > 300
+          ? tr('{0} times as much as', [(t.spent / past).toStringAsFixed(1)])
+          : tr('{0}% {1} than', [change.abs(), change > 0 ? tr('more') : tr('less')]);
+      out.add(Note(change > 0 ? 'up' : 'down', tr('You spent {0} {1}.', [by, than]), change > 0 ? -1 : 1));
     }
   }
   if (t.earned > 0 && !current) {
     final kept = (t.net / t.earned * 100).round();
-    out.add(kept >= 0 ? Note('save', 'You kept $kept% of what came in.', kept >= 10 ? 1 : 0) : Note('warn', 'You spent ${money(-t.net)} more than came in.', -1));
+    out.add(
+      kept >= 0
+          ? Note('save', tr('You kept {0}% of what came in.', [kept]), kept >= 10 ? 1 : 0)
+          : Note('warn', tr('You spent {0} more than came in.', [money(-t.net)]), -1),
+    );
   }
   if (current && days >= 5 && days < now.month.days) {
     // What was still to come at this point last month says more than an average, as rent is paid once.
     final rest = past > 0 ? before.totals.spent - past : t.spent ~/ days * (now.month.days - days);
-    out.add(Note('forecast', 'If the rest goes as usual, ${now.month.name} ends at about ${money(t.spent + rest)}.'));
+    out.add(
+      Note(
+        'forecast',
+        tr('If the rest goes as usual, {0} ends at about {1}.', [now.month.name, money(t.spent + rest)]),
+      ),
+    );
   }
   if (t.fees > 0) {
     final share = t.spent == 0 ? 0.0 : t.fees / t.spent * 100;
-    out.add(Note('fees', 'Fees took ${money(t.fees)}${share >= .1 ? ', ${share.toStringAsFixed(1)}% of your spending' : ''}.', share > 2 ? -1 : 0));
+    out.add(
+      Note(
+        'fees',
+        tr('Fees took {0}{1}.', [
+          money(t.fees),
+          share >= .1 ? tr(', {0}% of your spending', [share.toStringAsFixed(1)]) : '',
+        ]),
+        share > 2 ? -1 : 0,
+      ),
+    );
   }
   final cats = now.categories(Side.expense);
   if (cats.isNotEmpty && t.spent > 0) {
     final c = cats.first;
-    out.add(Note(c.of.icon, '${c.of.name} is your largest expense, ${(c.amount / t.spent * 100).round()}% of the total.'));
+    out.add(
+      Note(
+        c.of.icon,
+        tr('{0} is your largest expense, {1}% of the total.', [c.of.label, (c.amount / t.spent * 100).round()]),
+      ),
+    );
     final old = {for (final s in before.categories(Side.expense)) s.of.id: s.amount};
     if (!current) {
-      final risen = cats.where((s) => (old[s.of.id] ?? 0) > 0 && s.amount > old[s.of.id]! * 1.5 && s.amount - old[s.of.id]! > t.spent ~/ 20).toList();
-      if (risen.isNotEmpty) out.add(Note('up', '${risen.first.of.name} rose from ${money(old[risen.first.of.id]!)} to ${money(risen.first.amount)}.', -1));
+      final risen = cats
+          .where(
+            (s) =>
+                (old[s.of.id] ?? 0) > 0 && s.amount > old[s.of.id]! * 1.5 && s.amount - old[s.of.id]! > t.spent ~/ 20,
+          )
+          .toList();
+      if (risen.isNotEmpty)
+        out.add(
+          Note(
+            'up',
+            tr('{0} rose from {1} to {2}.', [
+              risen.first.of.label,
+              money(old[risen.first.of.id]!),
+              money(risen.first.amount),
+            ]),
+            -1,
+          ),
+        );
     }
   }
   if (now.txns.where((x) => x.spent > 0).length >= 10) {
@@ -140,11 +196,18 @@ List<Note> describe(MonthReport now, MonthReport before, {required DateTime toda
     for (var i = 1; i < 7; i++) {
       if (now.byWeekday[i].spent > now.byWeekday[top].spent) top = i;
     }
-    out.add(Note('calendar', '${_weekdays[top]} cost you most, ${money(now.byWeekday[top].spent)} in all.'));
+    out.add(Note('calendar', tr('{0} cost you most, {1} in all.', [_weekdays[top], money(now.byWeekday[top].spent)])));
   }
-  final shops = now.parties(Side.expense).where((s) => s.count >= 3).toList()..sort((a, b) => b.count.compareTo(a.count));
-  if (shops.isNotEmpty) out.add(Note('repeat', '${shops.first.count} payments went to ${shops.first.of}, ${money(shops.first.amount)} together.'));
+  final shops = now.parties(Side.expense).where((s) => s.count >= 3).toList()
+    ..sort((a, b) => b.count.compareTo(a.count));
+  if (shops.isNotEmpty)
+    out.add(
+      Note(
+        'repeat',
+        tr('{0} payments went to {1}, {2} together.', [shops.first.count, shops.first.of, money(shops.first.amount)]),
+      ),
+    );
   final quiet = now.byDay.take(days).where((d) => d.spent == 0).length;
-  if (quiet >= 3) out.add(Note('calm', 'On $quiet days you spent nothing.', 1));
+  if (quiet >= 3) out.add(Note('calm', tr('On {0} days you spent nothing.', [quiet]), 1));
   return out;
 }

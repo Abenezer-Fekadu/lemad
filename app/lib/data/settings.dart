@@ -9,6 +9,7 @@ class Settings {
     T pick<T extends Enum>(List<T> all, String key, T or) => all.firstWhere((v) => v.name == j[key], orElse: () => or);
     onboarded = j['onboarded'] as bool? ?? onboarded;
     demo = j['demo'] as bool? ?? demo;
+    language = j['language'] as String? ?? language;
     look = pick(Look.values, 'look', look);
     accent = j['accent'] as String? ?? accent;
     calendar = pick(CalendarKind.values, 'calendar', calendar);
@@ -50,6 +51,9 @@ class Settings {
   static const allCards = ['quick', 'flow', 'accounts', 'notes', 'budget', 'categories', 'recent'];
 
   bool onboarded = false, demo = false;
+
+  /// 'system', or the code of one of [languages].
+  String language = 'system';
   Look look = Look.system;
   String accent = 'highland';
   CalendarKind calendar = CalendarKind.gregorian;
@@ -83,38 +87,39 @@ class Settings {
   bool get locked => pin != null;
 
   Map<String, Object?> toJson() => {
-        'onboarded': onboarded,
-        'demo': demo,
-        'look': look.name,
-        'accent': accent,
-        'calendar': calendar.name,
-        'hideAmounts': hideAmounts,
-        'cents': cents,
-        'currency': currency,
-        'motion': motion,
-        if (pin != null) 'pin': pin,
-        if (salt != null) 'salt': salt,
-        'biometric': biometric,
-        'lockAfter': lockAfter,
-        'secure': secure,
-        'notifyTransactions': notifyTransactions,
-        'notifyDaily': notifyDaily,
-        'dailyMinute': dailyMinute,
-        'notifyBudgets': notifyBudgets,
-        'notifyFormats': notifyFormats,
-        'autoUpdate': autoUpdate,
-        'autoExtractors': autoExtractors,
-        'chart': chart,
-        'split': split,
-        if (budget != null) 'budget': budget,
-        'font': font,
-        'textSize': textSize,
-        'bar': bar,
-        if (shareName != null) 'shareName': shareName,
-        if (shareId != null) 'shareId': shareId,
-        if (shareBudget != null) 'shareBudget': shareBudget,
-        if (shareCategories != null) 'shareCategories': shareCategories,
-        'cards': cards,
-        'knownCards': allCards,
-      };
+    'onboarded': onboarded,
+    'demo': demo,
+    'language': language,
+    'look': look.name,
+    'accent': accent,
+    'calendar': calendar.name,
+    'hideAmounts': hideAmounts,
+    'cents': cents,
+    'currency': currency,
+    'motion': motion,
+    if (pin != null) 'pin': pin,
+    if (salt != null) 'salt': salt,
+    'biometric': biometric,
+    'lockAfter': lockAfter,
+    'secure': secure,
+    'notifyTransactions': notifyTransactions,
+    'notifyDaily': notifyDaily,
+    'dailyMinute': dailyMinute,
+    'notifyBudgets': notifyBudgets,
+    'notifyFormats': notifyFormats,
+    'autoUpdate': autoUpdate,
+    'autoExtractors': autoExtractors,
+    'chart': chart,
+    'split': split,
+    if (budget != null) 'budget': budget,
+    'font': font,
+    'textSize': textSize,
+    'bar': bar,
+    if (shareName != null) 'shareName': shareName,
+    if (shareId != null) 'shareId': shareId,
+    if (shareBudget != null) 'shareBudget': shareBudget,
+    if (shareCategories != null) 'shareCategories': shareCategories,
+    'cards': cards,
+    'knownCards': allCards,
+  };
 }

@@ -13,18 +13,18 @@ import androidx.core.app.NotificationManagerCompat
 object Notifier {
     const val PAYLOAD = "payload"
     private val channels = mapOf(
-        "transactions" to Triple("Transactions", "Each transaction as it happens", NotificationManager.IMPORTANCE_DEFAULT),
-        "daily" to Triple("Daily summary", "What came in and went out today", NotificationManager.IMPORTANCE_DEFAULT),
-        "budgets" to Triple("Budgets", "When a budget is nearly used up", NotificationManager.IMPORTANCE_DEFAULT),
-        "extractors" to Triple("Message formats", "When a bank changes its messages, or one needs a look", NotificationManager.IMPORTANCE_LOW),
-        "updates" to Triple("Updates", "New versions of Lemad", NotificationManager.IMPORTANCE_LOW),
+        "transactions" to Triple(R.string.transactions, R.string.transactions_about, NotificationManager.IMPORTANCE_DEFAULT),
+        "daily" to Triple(R.string.daily, R.string.daily_about, NotificationManager.IMPORTANCE_DEFAULT),
+        "budgets" to Triple(R.string.budgets, R.string.budgets_about, NotificationManager.IMPORTANCE_DEFAULT),
+        "extractors" to Triple(R.string.extractors, R.string.extractors_about, NotificationManager.IMPORTANCE_LOW),
+        "updates" to Triple(R.string.updates, R.string.updates_about, NotificationManager.IMPORTANCE_LOW),
     )
 
     private fun channel(context: Context, id: String): String {
         val (name, about, importance) = channels[id] ?: return channel(context, "transactions")
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(id, name, importance).apply { description = about },
+                NotificationChannel(id, context.getString(name), importance).apply { description = context.getString(about) },
             )
         }
         return id
@@ -64,5 +64,5 @@ object Notifier {
     fun cancel(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
 
     fun working(context: Context): Notification =
-        NotificationCompat.Builder(context, channel(context, "extractors")).setSmallIcon(R.drawable.ic_note).setContentTitle("Reading a new message").setSilent(true).build()
+        NotificationCompat.Builder(context, channel(context, "extractors")).setSmallIcon(R.drawable.ic_note).setContentTitle(context.getString(R.string.reading)).setSilent(true).build()
 }

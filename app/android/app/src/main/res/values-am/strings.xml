@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transactions">ግብይቶች</string>
+    <string name="transactions_about">እያንዳንዱ ግብይት እንደተከናወነ</string>
+    <string name="daily">የቀኑ ማጠቃለያ</string>
+    <string name="daily_about">ዛሬ የገባውና የወጣው</string>
+    <string name="budgets">በጀቶች</string>
+    <string name="budgets_about">በጀት ሊያልቅ ሲቃረብ</string>
+    <string name="extractors">የመልእክት ቅርጾች</string>
+    <string name="extractors_about">ባንክ መልእክቶቹን ሲቀይር ወይም አንዱ መታየት ሲያስፈልገው</string>
+    <string name="updates">ዝማኔዎች</string>
+    <string name="updates_about">አዳዲስ የልማድ ስሪቶች</string>
+    <string name="reading">አዲስ መልእክት በማንበብ ላይ</string>
+    <string name="update_ready">አዲስ ስሪት ዝግጁ ነው</string>
+    <string name="update_ready_about">ለመጫን ልማድን ይክፈቱ።</string>
+    <string name="update_failed">ዝማኔው አልተጫነም</string>
+    <string name="no_reason">አንድሮይድ ምክንያት አልሰጠም።</string>
+</resources>

@@ -4,11 +4,15 @@ import 'package:sqflite/sqflite.dart';
 
 import 'store.dart';
 
-Future<Store> openStore() async => _SqliteStore(await openDatabase(
-      'lemad.db',
-      version: 1,
-      onCreate: (db, _) => db.execute('CREATE TABLE docs (c TEXT NOT NULL, id TEXT NOT NULL, j TEXT NOT NULL, PRIMARY KEY (c, id)) WITHOUT ROWID'),
-    ));
+Future<Store> openStore() async => _SqliteStore(
+  await openDatabase(
+    'lemad.db',
+    version: 1,
+    onCreate: (db, _) => db.execute(
+      'CREATE TABLE docs (c TEXT NOT NULL, id TEXT NOT NULL, j TEXT NOT NULL, PRIMARY KEY (c, id)) WITHOUT ROWID',
+    ),
+  ),
+);
 
 class _SqliteStore extends Store {
   _SqliteStore(this.db);
@@ -18,8 +22,15 @@ class _SqliteStore extends Store {
   Future<Map<String, Doc>> all(String collection) async {
     final out = <String, Doc>{};
     // In pages, as Android passes a query's rows through a window of limited size.
-    for (var after = '';;) {
-      final rows = await db.query('docs', columns: ['id', 'j'], where: 'c = ? AND id > ?', whereArgs: [collection, after], orderBy: 'id', limit: 1000);
+    for (var after = ''; ;) {
+      final rows = await db.query(
+        'docs',
+        columns: ['id', 'j'],
+        where: 'c = ? AND id > ?',
+        whereArgs: [collection, after],
+        orderBy: 'id',
+        limit: 1000,
+      );
       for (final r in rows) {
         out[r['id'] as String] = (jsonDecode(r['j'] as String) as Map).cast();
       }
@@ -32,7 +43,13 @@ class _SqliteStore extends Store {
   Future<void> put(String collection, Map<String, Doc> docs) async {
     if (docs.isEmpty) return;
     final b = db.batch();
-    docs.forEach((id, d) => b.insert('docs', {'c': collection, 'id': id, 'j': jsonEncode(d)}, conflictAlgorithm: ConflictAlgorithm.replace));
+    docs.forEach(
+      (id, d) => b.insert('docs', {
+        'c': collection,
+        'id': id,
+        'j': jsonEncode(d),
+      }, conflictAlgorithm: ConflictAlgorithm.replace),
+    );
     await b.commit(noResult: true);
   }
 

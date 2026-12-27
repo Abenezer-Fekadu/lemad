@@ -12,10 +12,16 @@ void main() {
   final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
   final pack = Pack.fromJson(json);
   final before = pack.extractors.map((e) => e.key).toSet();
-  final engine = Engine(banks: pack.banks, extractors: pack.extractors, clock: () => DateTime.utc(2026), variants: true);
+  final engine = Engine(
+    banks: pack.banks,
+    extractors: pack.extractors,
+    clock: () => DateTime.utc(2026),
+    variants: true,
+  );
   for (final (sender, body, _) in formats) {
     final o = engine.process(RawMessage(sender: sender, body: body, date: DateTime.now()));
-    if (o.parsed?.extractor == null) stderr.writeln('No extractor could be written for:\n  $body\n  ${o.status} ${o.reason}');
+    if (o.parsed?.extractor == null)
+      stderr.writeln('No extractor could be written for:\n  $body\n  ${o.status} ${o.reason}');
   }
   final all = engine.extractors.toList()..sort((a, b) => a.key.compareTo(b.key));
   final added = all.where((e) => !before.contains(e.key)).toList();
@@ -25,7 +31,15 @@ void main() {
   if (added.isEmpty) return stdout.writeln('Nothing to add.');
   json['version'] = pack.version + 1;
   json['extractors'] = [
-    for (final e in all) {'id': e.id, 'bank': e.bank, 'version': e.version, 'flow': e.flow.name, if (e.kind != null) 'kind': e.kind!.name, 'format': e.format},
+    for (final e in all)
+      {
+        'id': e.id,
+        'bank': e.bank,
+        'version': e.version,
+        'flow': e.flow.name,
+        if (e.kind != null) 'kind': e.kind!.name,
+        'format': e.format,
+      },
   ];
   file.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(json)}\n');
 }

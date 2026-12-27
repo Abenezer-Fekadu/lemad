@@ -11,11 +11,15 @@ Future<Store> openStore() async {
   try {
     await web.window.navigator.storage.persist().toDart;
   } catch (_) {}
-  final db = await idbFactoryNative.open('lemad', version: 1, onUpgradeNeeded: (e) {
-    for (final c in C.every) {
-      e.database.createObjectStore(c);
-    }
-  });
+  final db = await idbFactoryNative.open(
+    'lemad',
+    version: 1,
+    onUpgradeNeeded: (e) {
+      for (final c in C.every) {
+        e.database.createObjectStore(c);
+      }
+    },
+  );
   return _WebStore(db);
 }
 

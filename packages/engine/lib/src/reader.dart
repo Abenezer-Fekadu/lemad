@@ -21,24 +21,33 @@ class NotTransaction {
 RegExp _r(String s) => RegExp(s, caseSensitive: false);
 
 const currency = r'(?:ETB|Birr|Br\b\.?)';
-final _money = _r(r'(?:(?<![A-Za-z])(ETB|Birr|Br\.?)\s*)?'
-    r'((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(ETB|Birr|Br)(?![A-Za-z]))?');
+final _money = _r(
+  r'(?:(?<![A-Za-z])(ETB|Birr|Br\.?)\s*)?'
+  r'((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(ETB|Birr|Br)(?![A-Za-z]))?',
+);
 
 // The label with the furthest end wins, and among equals the first here.
 final _labels = <(String, RegExp)>[
-  ('other', _r(r'(?:loan amount|loan balance|credit balance|saving balance|coin balance|credit limit|limit is|out of)')),
+  (
+    'other',
+    _r(r'(?:loan amount|loan balance|credit balance|saving balance|coin balance|credit limit|limit is|out of)'),
+  ),
   ('levy', _r(r'(?:disaster[a-z ]*(?:\(\s*\d+%\s*\))?|EDD?RR?D?F)')),
   ('vat', _r(r'(?:VAT|\btax)(?:\s*\([^)]*\))?(?:\s+on the service fee)?')),
   (
     'fee',
-    _r(r'(?:service charges?|services charge|s\.?\s?charge|service fee|transaction fee|transaction cost|commission|\bfee|\bcharge)'
-        r'(?:\s*\(\s*including[^)]*\))?')
+    _r(
+      r'(?:service charges?|services charge|s\.?\s?charge|service fee|transaction fee|transaction cost|commission|\bfee|\bcharge)'
+      r'(?:\s*\(\s*including[^)]*\))?',
+    ),
   ),
   ('balance', _r(r'(?:balance|\bbal\b\.?)')),
   ('total', _r(r'(?:total of|total amount|total)')),
 ];
-final _bare = _r(r'(?:charge|fee|vat|edd?rr?d?f|disaster[a-z ]*|balance|bal\.?|total of|transaction cost)'
-    r"\s*(?:\([^)]*\))?\s*(?:now)?\s*(?:is|of|:|-)?\s*$");
+final _bare = _r(
+  r'(?:charge|fee|vat|edd?rr?d?f|disaster[a-z ]*|balance|bal\.?|total of|transaction cost)'
+  r"\s*(?:\([^)]*\))?\s*(?:now)?\s*(?:is|of|:|-)?\s*$",
+);
 
 class _Money {
   _Money(this.start, this.end, this.value, this.label);
@@ -55,7 +64,9 @@ List<_Money> _findMoney(String t) {
     final numEnd = numStart + m[2]!.length;
     final before = numStart > 0 ? t[numStart - 1] : ' ';
     final after = numEnd < t.length ? t[numEnd] : ' ';
-    if (m[1] == null && RegExp(r'[A-Za-z0-9*/:,\-.+]').hasMatch(before) && !(before == '-' || before == ':' || before == '.')) {
+    if (m[1] == null &&
+        RegExp(r'[A-Za-z0-9*/:,\-.+]').hasMatch(before) &&
+        !(before == '-' || before == ':' || before == '.')) {
       continue;
     }
     if (RegExp(r'[*/%]').hasMatch(after)) continue;
@@ -69,7 +80,8 @@ List<_Money> _findMoney(String t) {
     for (final (name, re) in _labels) {
       for (final l in re.allMatches(left)) {
         final gap = left.substring(l.end);
-        if (l.end <= best || gap.length > 32 || RegExp(r'[.;]\s*[A-Z]|\b(?:from|to|paid|for)\b').hasMatch(gap)) continue;
+        if (l.end <= best || gap.length > 32 || RegExp(r'[.;]\s*[A-Z]|\b(?:from|to|paid|for)\b').hasMatch(gap))
+          continue;
         best = l.end;
         label = name;
       }
@@ -83,17 +95,25 @@ List<_Money> _findMoney(String t) {
 
 final _promise = _r(r'[^.]*will never ask[^.]*\.?');
 final _reversed = _r(r'\brevers(?:al|ed)\b|\brefund(?:ed)?\b');
-final _failed = _r(r'\b(?:fail(?:ed|ure)?|insufficient|unsuccessful|declined|rejected|could not be|not successful|not been (?:completed|processed)'
-    r'|will be (?:reversed|credited|debited|refunded|charged|deducted))\b');
+final _failed = _r(
+  r'\b(?:fail(?:ed|ure)?|insufficient|unsuccessful|declined|rejected|could not be|not successful|not been (?:completed|processed)'
+  r'|will be (?:reversed|credited|debited|refunded|charged|deducted))\b',
+);
 final _reminder = _r(r'\boutstanding\b|\boverdue\b|\bplease (?:pay|repay|settle|deposit)\b|\bis due\b|\bdue date\b');
 final _request = _r(r'\b(?:has requested|is requesting|payment request|requests? you to pay)\b');
-final _code = _r(r'\b(?:otp|one[- ]?time (?:password|pin|passcode|code)|verification code|activation code|confirmation code|passcode)\b');
+final _code = _r(
+  r'\b(?:otp|one[- ]?time (?:password|pin|passcode|code)|verification code|activation code|confirmation code|passcode)\b',
+);
 final _credit = _r(r'\byou have used\b.{0,30}\bcredit\b');
 
-final _outgoing = _r(r'\bdebited|\bdebit transaction|\bpaid\b|\btransf?err?ed\b|\btransf?ered\b|\bsent\b|\bwithdr(?:aw|awn|awal|ew)\b|\bpurchase'
-    r'|\bbought\b|\brecharged\b|\boutgoing\b|\brepaid\b|\btransfer of\b|\bdeducted\b');
+final _outgoing = _r(
+  r'\bdebited|\bdebit transaction|\bpaid\b|\btransf?err?ed\b|\btransf?ered\b|\bsent\b|\bwithdr(?:aw|awn|awal|ew)\b|\bpurchase'
+  r'|\bbought\b|\brecharged\b|\boutgoing\b|\brepaid\b|\btransfer of\b|\bdeducted\b',
+);
 final _incoming = _r(r'credited|\breceived\b|\bdeposited\b|\bcash deposit\b|\bdisbursed\b|\bincoming\b|\ba loan of\b');
-final _toYou = _r(r'\bhas (?:transf?err?ed|transf?ered|sent)\b.{0,60}\bto your\b|\btransf?err?ed to your account|\binto your account');
+final _toYou = _r(
+  r'\bhas (?:transf?err?ed|transf?ered|sent)\b.{0,60}\bto your\b|\btransf?err?ed to your account|\binto your account',
+);
 
 Flow? readFlow(String t) {
   if (_r(r'\bdeposited\b.{0,40}\bto your saving').hasMatch(t)) return Flow.outgoing;
@@ -106,8 +126,14 @@ Flow? readFlow(String t) {
   return o < i ? Flow.outgoing : Flow.incoming;
 }
 
-final _feeOnly = _r(r'(?:' + currency + r'\s*[\d,.]+|[\d,.]+\s*' + currency + r')\s*(?:for|as|being|of)\s+(?:the\s+|an?\s+|your\s+)?[\w /&-]{0,45}?'
-    r'\b(?:maintenance fee|service charge|sms(?: service)? (?:charge|fee)|(?:monthly|annual|card|yearly|issuance|statement|cheque) (?:\w+ )?(?:fee|charge)|commission)\b');
+final _feeOnly = _r(
+  r'(?:' +
+      currency +
+      r'\s*[\d,.]+|[\d,.]+\s*' +
+      currency +
+      r')\s*(?:for|as|being|of)\s+(?:the\s+|an?\s+|your\s+)?[\w /&-]{0,45}?'
+          r'\b(?:maintenance fee|service charge|sms(?: service)? (?:charge|fee)|(?:monthly|annual|card|yearly|issuance|statement|cheque) (?:\w+ )?(?:fee|charge)|commission)\b',
+);
 
 Kind readKind(String t, Flow flow) {
   bool has(String s) => _r(s).hasMatch(t);
@@ -130,70 +156,160 @@ Kind readKind(String t, Flow flow) {
 
 const _n = r'(?<p>(?:(?!\bETB\b|\bBirr\b|\d:\d|\bon\s?\d)[^\n]){2,70}?)';
 const _a = r'(?<a>[+\d*xX][\d*xX]{2,24})';
-const _end = r'(?=\s*(?:\(|;|,|(?<!\b[A-Za-z])\.(?:\s|$|[A-Z])|\bon\s?(?:\d|:|\w+day)|\bat\s?\d|\bwith\b|\bRef\b|\busing\b|\bfrom\b|\bto your\b|\baccount\b'
+const _end =
+    r'(?=\s*(?:\(|;|,|(?<!\b[A-Za-z])\.(?:\s|$|[A-Z])|\bon\s?(?:\d|:|\w+day)|\bat\s?\d|\bwith\b|\bRef\b|\busing\b|\bfrom\b|\bto your\b|\baccount\b'
     r'|\bby transaction\b|\bvia\b|\bhas been\b|\bYour\b|\bfor\b|\bReceipt\b|\bAvailable\b|\bCurrent balance\b|\bTransaction\b|$))';
 
 final _outParty = [
-  r'to account\s*' '$_a' r'\s*\((?<p>[^)]+)\)',
-  r'to telebirr account\s*' '$_a' r'\s*\((?<p>[^)]+)\)',
-  r'(?:purchased?|fee) from\s+(?:(?<a>\d+)\s*-\s*)?' '$_n$_end',
+  r'to account\s*'
+      '$_a'
+      r'\s*\((?<p>[^)]+)\)',
+  r'to telebirr account\s*'
+      '$_a'
+      r'\s*\((?<p>[^)]+)\)',
+  r'(?:purchased?|fee) from\s+(?:(?<a>\d+)\s*-\s*)?'
+      '$_n$_end',
   r'for package\s+(?<p>.{2,80}?)\s+(?:purchase|made)\b',
-  r'to pay bill for\s+' '$_n$_end',
-  r'\bto\s*\(\s*' '$_a' r'\s*\)\s*-\s*' '$_n$_end',
-  r'\bto\s*' '$_a' r'\s*-\s*' '$_n$_end',
-  r'\bto\s+' '$_n' r'\s+-\s*' '$_a' r'\b',
-  r'\bto\s+' '$_a' r'\s*\((?<p>[^)]+)\)',
-  r'\bto\s+' '$_n' r'\s+account\s*(?:number|no)?\.?\s*' '$_a',
-  r'\bto\s+' '$_n' r'\s*\(\s*(?:[a-z]+\s+)?' '$_a' r'\s*\)',
-  r'\bBeneficiary:\s*' '$_n$_end',
-  r'(?:purchase|payment)(?: transaction)?\s+(?:at|to)\s+' '$_n$_end',
-  r'(?:withdrawal|debited)\b.{0,90}\bby\s+' '$_n' r'(?=\s*,|\s+for\s+\d|$)',
-  r'\bmade a purchase of\b.{0,30}\bat\s+' '$_n$_end',
-  r'(?<=[\d.]\s?(?:ETB|Birr|Br\.)?\s)(?:to|at|from)\s+(?:Merchant\s+)?' '$_n$_end',
-  r'\b(?:to|at)\s+(?:Merchant\s+)?' '$_n$_end',
-  r'\bfor\s+' '$_n$_end',
+  r'to pay bill for\s+'
+      '$_n$_end',
+  r'\bto\s*\(\s*'
+      '$_a'
+      r'\s*\)\s*-\s*'
+      '$_n$_end',
+  r'\bto\s*'
+      '$_a'
+      r'\s*-\s*'
+      '$_n$_end',
+  r'\bto\s+'
+      '$_n'
+      r'\s+-\s*'
+      '$_a'
+      r'\b',
+  r'\bto\s+'
+      '$_a'
+      r'\s*\((?<p>[^)]+)\)',
+  r'\bto\s+'
+      '$_n'
+      r'\s+account\s*(?:number|no)?\.?\s*'
+      '$_a',
+  r'\bto\s+'
+      '$_n'
+      r'\s*\(\s*(?:[a-z]+\s+)?'
+      '$_a'
+      r'\s*\)',
+  r'\bBeneficiary:\s*'
+      '$_n$_end',
+  r'(?:purchase|payment)(?: transaction)?\s+(?:at|to)\s+'
+      '$_n$_end',
+  r'(?:withdrawal|debited)\b.{0,90}\bby\s+'
+      '$_n'
+      r'(?=\s*,|\s+for\s+\d|$)',
+  r'\bmade a purchase of\b.{0,30}\bat\s+'
+      '$_n$_end',
+  r'(?<=[\d.]\s?(?:ETB|Birr|Br\.)?\s)(?:to|at|from)\s+(?:Merchant\s+)?'
+      '$_n$_end',
+  r'\b(?:to|at)\s+(?:Merchant\s+)?'
+      '$_n$_end',
+  r'\bfor\s+'
+      '$_n$_end',
 ].map(_r).toList();
 
 final _inParty = [
-  r'from account\s*' '$_a' r'\s*\((?<p>[^)]+)\)',
-  r'\bfrom\s+' '$_a' r'\s*-\s*' '$_n$_end',
-  r'\bfrom\s+' '$_a' r'\s*\((?<p>[^)]+)\)',
-  r'\bfrom\s+' '$_n' r'\s*-\s*(?<a>2517[\d*]+)',
-  r'\bfrom\s+' '$_n' r'\s*\(\s*' '$_a' r'\s*\)',
-  r'^(?:dear customer\W+)?' '$_n' r'\s+has (?:transf|sent)',
-  r'\bSender:\s*' '$_n$_end',
-  r'\bfrom\s+' '$_n' r'(?:' '$_end' r'|(?=\s+wallet\b))',
-  r'\bby\s*\(?\s*' '$_n' r'(?:\)|' '$_end' ')',
-  r'\bfor\s+' '$_n$_end',
+  r'from account\s*'
+      '$_a'
+      r'\s*\((?<p>[^)]+)\)',
+  r'\bfrom\s+'
+      '$_a'
+      r'\s*-\s*'
+      '$_n$_end',
+  r'\bfrom\s+'
+      '$_a'
+      r'\s*\((?<p>[^)]+)\)',
+  r'\bfrom\s+'
+      '$_n'
+      r'\s*-\s*(?<a>2517[\d*]+)',
+  r'\bfrom\s+'
+      '$_n'
+      r'\s*\(\s*'
+      '$_a'
+      r'\s*\)',
+  r'^(?:dear customer\W+)?'
+      '$_n'
+      r'\s+has (?:transf|sent)',
+  r'\bSender:\s*'
+      '$_n$_end',
+  r'\bfrom\s+'
+      '$_n'
+      r'(?:'
+      '$_end'
+      r'|(?=\s+wallet\b))',
+  r'\bby\s*\(?\s*'
+      '$_n'
+      r'(?:\)|'
+      '$_end'
+      ')',
+  r'\bfor\s+'
+      '$_n$_end',
 ].map(_r).toList();
 
-final _notName = _r(r'^(?:you|your|my|the bank|account|a/c|transaction|which|help|more|feedback|any|further|banking|using|own bank account)\b|^[\d*\s.,+xX/-]+$|\bprocoin|^telebirr$|^(?:download|package|(?:package |airtime )?purchase|(?:airtime )?recharge)\b(?: made)?$|https?:|^(?:\[|name$)|^\W+$|balance');
+final _notName = _r(
+  r'^(?:you|your|my|the bank|account|a/c|transaction|which|help|more|feedback|any|further|banking|using|own bank account)\b|^[\d*\s.,+xX/-]+$|\bprocoin|^telebirr$|^(?:download|package|(?:package |airtime )?purchase|(?:airtime )?recharge)\b(?: made)?$|https?:|^(?:\[|name$)|^\W+$|balance',
+);
 
 const _mask = r'(?<x>[A-Z]{0,4}[\d*xX]*[*xX\d]{2,}\d+|\d\*+\d+)';
-final _ownAccount = _r(r'\bto your (?:[a-z]+\s+){0,3}?(?:account|A/C)\s*(?:number|no\.?)?\s*[\x27(]?\s*' '$_mask');
-final _sent = [r'from account\s*' '$_mask' r'\s*(?:\.|,|$)', r'from account\s*(?:number\s*)?' '$_mask' r'\s+to\b'].map(_r).toList();
+final _ownAccount = _r(
+  r'\bto your (?:[a-z]+\s+){0,3}?(?:account|A/C)\s*(?:number|no\.?)?\s*[\x27(]?\s*'
+  '$_mask',
+);
+final _sent = [
+  r'from account\s*'
+      '$_mask'
+      r'\s*(?:\.|,|$)',
+  r'from account\s*(?:number\s*)?'
+      '$_mask'
+      r'\s+to\b',
+].map(_r).toList();
 final _account = [
-  r'\bfrom\s+your\s+(?:[a-z]+\s+){0,3}?(?:account|A/C)\s*(?:number|no\.?)?\s*[\x27(]?\s*' '$_mask',
-  r"\byour\s*(?:[a-z']+\s+){0,4}?(?:account|A/C)\s*(?:number|no\.?|No\.)?\s*(?:A/C\s*)?[\x27(]?\s*" '$_mask',
-  r'\b(?:account|A/C)\s*(?:No\.?|number)?\s*[\x27(]?\s*' '$_mask' r"[\x27)]?\s*,?\s*(?:has|is|was|credited|debited)",
-  r'\bA/C\s*(?:No\.?)?\s*' '$_mask',
-  r'\bfrom\s+' '$_mask' r'\s*(?:/BANK|to\b)',
+  r'\bfrom\s+your\s+(?:[a-z]+\s+){0,3}?(?:account|A/C)\s*(?:number|no\.?)?\s*[\x27(]?\s*'
+      '$_mask',
+  r"\byour\s*(?:[a-z']+\s+){0,4}?(?:account|A/C)\s*(?:number|no\.?|No\.)?\s*(?:A/C\s*)?[\x27(]?\s*"
+      '$_mask',
+  r'\b(?:account|A/C)\s*(?:No\.?|number)?\s*[\x27(]?\s*'
+      '$_mask'
+      r"[\x27)]?\s*,?\s*(?:has|is|was|credited|debited)",
+  r'\bA/C\s*(?:No\.?)?\s*'
+      '$_mask',
+  r'\bfrom\s+'
+      '$_mask'
+      r'\s*(?:/BANK|to\b)',
 ].map(_r).toList();
 
 const _ref = r'(?<r>[A-Z0-9][A-Z0-9_-]{4,39})';
 final _refs = [
-  r'transaction\s*number\s*(?:is)?\s*:?\s*' '$_ref',
-  r'Txn\.?\s*ID\s*:?\s*' '$_ref',
-  r'\b(?:by )?Trans(?:action)?\.?\s*(?:ID|No|Ref)\.?\s*(?:is)?\s*:?\s*' '$_ref',
-  r'\breference\s*(?:number|no)?\.?\s*(?:is)?\s*:?\s*' '$_ref',
-  r'\bRef(?:erence)?\.?\s*(?:No|ID|number)?\.?\s*:?\s*' '$_ref',
-  r'(?:[?&](?:trx|id)=|BranchReceipt/|/receipt/|\.et/|:\d{4}/-?)' '$_ref',
-  r'^' '$_ref' r'\s+confirmed',
+  r'transaction\s*number\s*(?:is)?\s*:?\s*'
+      '$_ref',
+  r'Txn\.?\s*ID\s*:?\s*'
+      '$_ref',
+  r'\b(?:by )?Trans(?:action)?\.?\s*(?:ID|No|Ref)\.?\s*(?:is)?\s*:?\s*'
+      '$_ref',
+  r'\breference\s*(?:number|no)?\.?\s*(?:is)?\s*:?\s*'
+      '$_ref',
+  r'\bRef(?:erence)?\.?\s*(?:No|ID|number)?\.?\s*:?\s*'
+      '$_ref',
+  r'(?:[?&](?:trx|id)=|BranchReceipt/|/receipt/|\.et/|:\d{4}/-?)'
+      '$_ref',
+  r'^'
+      '$_ref'
+      r'\s+confirmed',
 ].map(_r).toList();
 
-final _tail = _r(r'\bthank(?:s| you)\b|\bto download\b|\bto buy click|\bfor (?:any |more |further )?(?:feedback|help|reciept|receipt|complaint|information|assistance)\b|https?:');
+final _tail = _r(
+  r'\bthank(?:s| you)\b|\bto download\b|\bto buy click|\bfor (?:any |more |further )?(?:feedback|help|reciept|receipt|complaint|information|assistance)\b|https?:',
+);
 final _toTelebirr = _r(r'\bto (?:the )?tele-?\s?birr\b');
-final _greeting = _r(r"^dear\s+(?:(?:mr|mrs|ms|miss|dr)\.?\s+)?(?<o>[^,;:.\\]{2,60}?)\s*(?:[,;:.\\]|\b(?:you|your|a debit|a withdrawal|an atm|etb|account|have)\b)");
+final _greeting = _r(
+  r"^dear\s+(?:(?:mr|mrs|ms|miss|dr)\.?\s+)?(?<o>[^,;:.\\]{2,60}?)\s*(?:[,;:.\\]|\b(?:you|your|a debit|a withdrawal|an atm|etb|account|have)\b)",
+);
 
 String? cleanName(String? raw) {
   if (raw == null) return null;
@@ -207,11 +323,18 @@ String? cleanName(String? raw) {
   if (s.length < 2) return null;
   final letters = s.replaceAll(RegExp('[^A-Za-z]'), '');
   if (letters.length > 3 && (letters == letters.toUpperCase() || letters == letters.toLowerCase())) {
-    s = s.split(' ').map((w) {
-      if (RegExp(r'^(?:PLC|SC|S\.C|CBE|BOA|SIM|ABC|ATM|POS|KFC|DSTV|TV|USSD|SMS|NGO|LTD|MB|GB)\.?$', caseSensitive: false).hasMatch(w)) return w.toUpperCase();
-      final i = w.indexOf(RegExp('[A-Za-z]'));
-      return i < 0 ? w : w.substring(0, i) + w[i].toUpperCase() + w.substring(i + 1).toLowerCase();
-    }).join(' ');
+    s = s
+        .split(' ')
+        .map((w) {
+          if (RegExp(
+            r'^(?:PLC|SC|S\.C|CBE|BOA|SIM|ABC|ATM|POS|KFC|DSTV|TV|USSD|SMS|NGO|LTD|MB|GB)\.?$',
+            caseSensitive: false,
+          ).hasMatch(w))
+            return w.toUpperCase();
+          final i = w.indexOf(RegExp('[A-Za-z]'));
+          return i < 0 ? w : w.substring(0, i) + w[i].toUpperCase() + w.substring(i + 1).toLowerCase();
+        })
+        .join(' ');
   }
   return s;
 }
@@ -233,7 +356,10 @@ String? readOwner(String t) {
 /// The reason why a message is about no transaction, or null if it may be about one.
 String? whyNot(String t) {
   final s = t.replaceAll(_promise, '');
-  final back = _reversed.hasMatch(s) && _r(r'(?:been|is|was)\s*credited|is reversed|been reversed|successfully').hasMatch(s) && !_r('will be').hasMatch(s);
+  final back =
+      _reversed.hasMatch(s) &&
+      _r(r'(?:been|is|was)\s*credited|is reversed|been reversed|successfully').hasMatch(s) &&
+      !_r('will be').hasMatch(s);
   if (_failed.hasMatch(s) && !back) return 'failed';
   if (_reminder.hasMatch(s)) return 'reminder';
   if (_request.hasMatch(s)) return 'request';
@@ -254,7 +380,8 @@ String? whyNot(String t) {
     return (amount: amount, fee: fee);
   }
   if (amount == null) return (amount: 0, fee: fee);
-  if (f > 0 && f < amount && _r(r'including (?:a )?(?:service|s\.?) ?charge').hasMatch(t)) return (amount: amount - f, fee: fee);
+  if (f > 0 && f < amount && _r(r'including (?:a )?(?:service|s\.?) ?charge').hasMatch(t))
+    return (amount: amount - f, fee: fee);
   return (amount: amount, fee: fee);
 }
 
@@ -386,4 +513,5 @@ Object read(String body) {
 }
 
 /// Links repeat the reference with the end of the account number behind it.
-String cleanRef(String r) => RegExp(r'^FT\d{5}[A-Z0-9]{5}', caseSensitive: false).hasMatch(r) ? r.substring(0, 12).toUpperCase() : r;
+String cleanRef(String r) =>
+    RegExp(r'^FT\d{5}[A-Z0-9]{5}', caseSensitive: false).hasMatch(r) ? r.substring(0, 12).toUpperCase() : r;

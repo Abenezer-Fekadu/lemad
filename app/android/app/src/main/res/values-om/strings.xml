@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transactions">Sochiiwwan</string>
+    <string name="transactions_about">Sochii hunda akkuma taʼeen</string>
+    <string name="daily">Cuunfaa guyyaa</string>
+    <string name="daily_about">Kan harʼa galee fi bahe</string>
+    <string name="budgets">Baajatoota</string>
+    <string name="budgets_about">Yeroo baajanni dhumuuf dhihaatu</string>
+    <string name="extractors">Unkoota ergaa</string>
+    <string name="extractors_about">Yeroo baankiin ergaa isaa jijjiiru, yookaan tokko ilaalamuu qabu</string>
+    <string name="updates">Haaromsa</string>
+    <string name="updates_about">Gosa Lemad haaraa</string>
+    <string name="reading">Ergaa haaraa dubbisaa jira</string>
+    <string name="update_ready">Gosti haaraan qophaaʼeera</string>
+    <string name="update_ready_about">Feʼuuf Lemad banaa.</string>
+    <string name="update_failed">Haaromsi hin feʼamne</string>
+    <string name="no_reason">Android sababa hin kennine.</string>
+</resources>

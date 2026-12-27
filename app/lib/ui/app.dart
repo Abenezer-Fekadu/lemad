@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:lemad_engine/lemad_engine.dart' show language, tr;
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
+import 'glyphs.dart';
 
+import '../data/language.dart';
 import '../data/model.dart';
 import '../data/settings.dart';
 import '../platform/native.dart';
@@ -45,7 +50,10 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _began = _m.settings.onboarded;
-    _m.addListener(_begin);
+    _m
+      ..addListener(_begin)
+      ..addListener(_speak);
+    unawaited(_speak());
     Native.instance
       ..onArrived = _m.takeArrived
       ..onOpened = _open;
@@ -62,10 +70,28 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     unawaited(_resume());
   }
 
+  /// Puts everything on the screen into another language when that is chosen, or comes with a backup.
+  Future<void> _speak() async {
+    if (!await useLanguage(_m.settings.language) || !mounted) return;
+    void again(Element e) {
+      e
+        ..markNeedsBuild()
+        ..visitChildren(again);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(again);
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => unawaited(_speak());
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _m.removeListener(_begin);
+    _m
+      ..removeListener(_begin)
+      ..removeListener(_speak);
     super.dispose();
   }
 
@@ -113,29 +139,45 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => Lemad(
-        model: _m,
-        updates: widget.updates,
-        child: Builder(builder: (context) {
-          final s = context.model.settings;
-          return MaterialApp(
-            title: 'Lemad',
-            navigatorKey: _nav,
-            debugShowCheckedModeBanner: false,
-            theme: themeOf(s, dark: false),
-            darkTheme: themeOf(s, dark: true),
-            themeMode: switch (s.look) { Look.system => ThemeMode.system, Look.light => ThemeMode.light, _ => ThemeMode.dark },
-            themeAnimationDuration: Duration(milliseconds: s.motion ? 450 : 0),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * s.textSize)),
-              child: Gate(child: child!),
-            ),
-            home: AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle.dark,
-              child: s.onboarded ? _Shell(key: _shell) : const Onboarding(),
-            ),
-          );
-        }),
-      );
+    model: _m,
+    updates: widget.updates,
+    child: Builder(
+      builder: (context) {
+        final s = context.model.settings;
+        return MaterialApp(
+          title: 'Lemad',
+          navigatorKey: _nav,
+          debugShowCheckedModeBanner: false,
+          // Flutter has words of its own for Amharic, as in the menu for copying. For the other two they stay English.
+          locale: Locale(language == 'am' ? 'am' : 'en'),
+          supportedLocales: const [Locale('en'), Locale('am')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          theme: themeOf(s, dark: false),
+          darkTheme: themeOf(s, dark: true),
+          themeMode: switch (s.look) {
+            Look.system => ThemeMode.system,
+            Look.light => ThemeMode.light,
+            _ => ThemeMode.dark,
+          },
+          themeAnimationDuration: Duration(milliseconds: s.motion ? 450 : 0),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * s.textSize)),
+            child: Gate(child: child!),
+          ),
+          home: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.dark,
+            child: s.onboarded ? _Shell(key: _shell) : const Onboarding(),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class _Shell extends StatefulWidget {
@@ -148,7 +190,12 @@ class _ShellState extends State<_Shell> {
   int _tab = 0;
   final _seen = {0};
   bool _small = false;
-  static const _tabs = [(Icons.home_rounded, 'Home'), (Icons.receipt_long_rounded, 'Activity'), (Icons.insights_rounded, 'Insights'), (Icons.tune_rounded, 'Manage')];
+  static List<(IconData, String)> get _tabs => [
+    (Icons.home_rounded, tr('Home')),
+    (Icons.receipt_long_rounded, tr('Activity')),
+    (Icons.insights_rounded, tr('Insights')),
+    (Icons.tune_rounded, tr('Manage')),
+  ];
 
   void _go(int i) {
     if (i == _tab) return;
@@ -171,73 +218,117 @@ class _ShellState extends State<_Shell> {
         if (small != _small) setState(() => _small = small);
         return false;
       },
-      child: Stack(children: [
-      for (var i = 0; i < pages.length; i++)
-        if (_seen.contains(i))
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: i != _tab,
-              child: ExcludeSemantics(
-                excluding: i != _tab,
-                child: ExcludeFocus(excluding: i != _tab, child: _Tab(side: (i - _tab).sign, child: pages[i])),
+      child: Stack(
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            if (_seen.contains(i))
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: i != _tab,
+                  child: ExcludeSemantics(
+                    excluding: i != _tab,
+                    child: ExcludeFocus(
+                      excluding: i != _tab,
+                      child: _Tab(side: (i - _tab).sign, child: pages[i]),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-      ]),
+        ],
+      ),
     );
-    final add = FloatingActionButton(onPressed: () => addCash(context), tooltip: 'Add cash', elevation: 0, highlightElevation: 0, backgroundColor: h.accent, foregroundColor: h.onAccent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.add_rounded, size: 28));
 
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (did, _) => did ? null : _go(0),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (h.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
+        value: (h.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.transparent,
+        ),
         child: Scaffold(
-          floatingActionButton: _tab == 1 ? add : null,
           body: wide
-              ? Row(children: [
-                  Container(
-                    width: 220,
-                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 24, 16, 24),
-                    decoration: BoxDecoration(border: Border(right: BorderSide(color: h.line))),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [const LemadMark(size: 36), const SizedBox(width: 12), Text('Lemad', style: context.text.headlineSmall)]),
-                      const SizedBox(height: 28),
-                      for (final (i, (icon, name)) in _tabs.indexed)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Material(
-                            color: i == _tab ? h.tint(h.accent) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => _go(i),
-                              child: Padding(
-                                padding: const EdgeInsets.all(13),
-                                child: Row(children: [Icon(icon, size: 21, color: i == _tab ? h.accent : h.soft), const SizedBox(width: 12), Text(name, style: context.text.titleSmall)]),
+              ? Row(
+                  children: [
+                    Container(
+                      width: 220,
+                      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 24, 16, 24),
+                      decoration: BoxDecoration(
+                        border: Border(right: BorderSide(color: h.line)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const LemadMark(size: 36),
+                              const SizedBox(width: 12),
+                              Text('Lemad', style: context.text.headlineSmall),
+                            ],
+                          ),
+                          const SizedBox(height: 28),
+                          for (final (i, (icon, name)) in _tabs.indexed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Material(
+                                color: i == _tab ? h.tint(h.accent) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => _go(i),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(13),
+                                    child: Row(
+                                      children: [
+                                        Glyph(
+                                          icon,
+                                          size: 22,
+                                          color: i == _tab ? h.accent : h.soft,
+                                          on: i == _tab ? 1 : 0,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Text(name, style: context.text.titleSmall),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
+                          const Spacer(),
+                          FilledButton.icon(
+                            onPressed: () => addCash(context),
+                            icon: const Icon(Icons.add_rounded),
+                            label: Text(tr('Add cash')),
                           ),
-                        ),
-                      const Spacer(),
-                      FilledButton.icon(onPressed: () => addCash(context), icon: const Icon(Icons.add_rounded), label: const Text('Add cash')),
-                    ]),
-                  ),
-                  Expanded(child: body),
-                ])
+                        ],
+                      ),
+                    ),
+                    Expanded(child: body),
+                  ],
+                )
               : body,
           extendBody: true,
           bottomNavigationBar: wide
               ? null
-              : FloatingBar(tab: _tab, onTab: _go, small: _small, style: context.model.settings.bar, items: [
-                  for (final (i, (icon, name)) in _tabs.indexed)
-                    BarItem(icon, name, () => switch (i) {
+              : FloatingBar(
+                  tab: _tab,
+                  onTab: _go,
+                  small: _small,
+                  style: context.model.settings.bar,
+                  items: [
+                    for (final (i, (icon, name)) in _tabs.indexed)
+                      BarItem(
+                        icon,
+                        name,
+                        () => switch (i) {
                           0 => context.still.save((s) => s.hideAmounts = !s.hideAmounts),
                           1 => addCash(context),
                           2 => context.go<void>(const FeesPage()),
                           _ => context.go<void>(const AppearancePage()),
-                        }),
-                ]),
+                        },
+                      ),
+                  ],
+                ),
         ),
       ),
     );
@@ -253,15 +344,15 @@ class _Tab extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
-        opacity: side == 0 ? 1 : 0,
-        duration: context.ms(side == 0 ? 260 : 120),
-        curve: Curves.easeOut,
-        child: AnimatedSlide(
-          offset: Offset(side * .09, 0),
-          duration: context.ms(480),
-          curve: Curves.easeOutQuint,
-          // Only what is in the page rests: the fade itself has to go on.
-          child: TickerMode(enabled: side == 0, child: child),
-        ),
-      );
+    opacity: side == 0 ? 1 : 0,
+    duration: context.ms(side == 0 ? 260 : 120),
+    curve: Curves.easeOut,
+    child: AnimatedSlide(
+      offset: Offset(side * .09, 0),
+      duration: context.ms(480),
+      curve: Curves.easeOutQuint,
+      // Only what is in the page rests: the fade itself has to go on.
+      child: TickerMode(enabled: side == 0, child: child),
+    ),
+  );
 }

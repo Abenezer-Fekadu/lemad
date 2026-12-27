@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lemad_engine/lemad_engine.dart' show tr;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
@@ -74,16 +75,30 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final locked = _locked && context.model.settings.locked;
-    return Stack(children: [
-      // What is behind must not be reached by a screen reader or a keyboard either.
-      ExcludeSemantics(excluding: locked, child: ExcludeFocus(excluding: locked, child: TickerMode(enabled: !locked, child: widget.child))),
-      AnimatedSwitcher(
-        duration: context.ms(260),
-        child: locked
-            ? LockScreen(key: const ValueKey('lock'), onOpen: () => setState(() => _locked = false))
-            : (_covered ? ColoredBox(key: const ValueKey('cover'), color: context.hues.ground, child: const SizedBox.expand()) : const SizedBox.shrink()),
-      ),
-    ]);
+    return Stack(
+      children: [
+        // What is behind must not be reached by a screen reader or a keyboard either.
+        ExcludeSemantics(
+          excluding: locked,
+          child: ExcludeFocus(
+            excluding: locked,
+            child: TickerMode(enabled: !locked, child: widget.child),
+          ),
+        ),
+        AnimatedSwitcher(
+          duration: context.ms(260),
+          child: locked
+              ? LockScreen(key: const ValueKey('lock'), onOpen: () => setState(() => _locked = false))
+              : (_covered
+                    ? ColoredBox(
+                        key: const ValueKey('cover'),
+                        color: context.hues.ground,
+                        child: const SizedBox.expand(),
+                      )
+                    : const SizedBox.shrink()),
+        ),
+      ],
+    );
   }
 }
 
@@ -95,7 +110,7 @@ class LockScreen extends StatefulWidget {
 }
 
 class _LockScreenState extends State<LockScreen> {
-  String _say = 'Enter your PIN';
+  String _say = tr('Enter your PIN');
   Timer? _timer;
   Duration _wait = Duration.zero;
 
@@ -124,7 +139,7 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   Future<void> _finger() async {
-    if (await askBiometrics('Open Lemad') && mounted) widget.onOpen();
+    if (await askBiometrics(tr('Open Lemad')) && mounted) widget.onOpen();
   }
 
   Future<bool> _try(String pin) async {
@@ -136,7 +151,7 @@ class _LockScreenState extends State<LockScreen> {
     if (ok) {
       widget.onOpen();
     } else {
-      setState(() => _say = 'That is not it');
+      setState(() => _say = tr('That is not it'));
       _count();
     }
     return ok;
@@ -149,7 +164,11 @@ class _LockScreenState extends State<LockScreen> {
       color: context.hues.ground,
       child: SafeArea(
         child: PinPad(
-          title: _wait > Duration.zero ? 'Try again in ${s > 90 ? '${(s / 60).ceil()} minutes' : '$s seconds'}' : _say,
+          title: _wait > Duration.zero
+              ? tr('Try again in {0}', [
+                  s > 90 ? tr('{0} minutes', [(s / 60).ceil()]) : tr('{0} seconds', [s]),
+                ])
+              : _say,
           enabled: _wait == Duration.zero,
           onPin: _try,
           onBiometric: context.model.settings.biometric ? _finger : null,
@@ -236,59 +255,106 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final h = context.hues;
     Widget key(Widget child, VoidCallback? onTap, String label) => Expanded(
-          child: Center(
-            child: Semantics(
-              button: true,
-              label: label,
-              excludeSemantics: true,
-              child: Material(
-                color: onTap == null ? Colors.transparent : h.surface,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: onTap, child: SizedBox.square(dimension: 74, child: Center(child: child))),
-              ),
+      child: Center(
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: Material(
+            color: onTap == null ? Colors.transparent : h.surface,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox.square(dimension: 74, child: Center(child: child)),
             ),
           ),
-        );
+        ),
+      ),
+    );
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const LemadMark(size: 58),
-            const SizedBox(height: 20),
-            Semantics(liveRegion: true, child: Text(widget.title, textAlign: TextAlign.center, style: context.text.titleLarge)),
-            const SizedBox(height: 22),
-            AnimatedBuilder(
-              animation: _shake,
-              builder: (_, child) => Transform.translate(offset: Offset((1 - _shake.value) * 11 * (_shake.value == 0 ? 0 : ((_shake.value * 6).floor().isEven ? 1 : -1)), 0), child: child),
-              child: Semantics(
-                label: '${_pin.length} of ${PinPad.length} digits',
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (var i = 0; i < PinPad.length; i++)
-                    AnimatedContainer(
-                      duration: context.ms(130),
-                      width: 15,
-                      height: 15,
-                      margin: const EdgeInsets.symmetric(horizontal: 9),
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? h.accent : Colors.transparent, border: Border.all(color: i < _pin.length ? h.accent : h.soft, width: 1.6)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LemadMark(size: 58),
+              const SizedBox(height: 20),
+              Semantics(
+                liveRegion: true,
+                child: Text(widget.title, textAlign: TextAlign.center, style: context.text.titleLarge),
+              ),
+              const SizedBox(height: 22),
+              AnimatedBuilder(
+                animation: _shake,
+                builder: (_, child) => Transform.translate(
+                  offset: Offset(
+                    (1 - _shake.value) * 11 * (_shake.value == 0 ? 0 : ((_shake.value * 6).floor().isEven ? 1 : -1)),
+                    0,
+                  ),
+                  child: child,
+                ),
+                child: Semantics(
+                  label: tr('{0} of {1} digits', [_pin.length, PinPad.length]),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < PinPad.length; i++)
+                        AnimatedContainer(
+                          duration: context.ms(130),
+                          width: 15,
+                          height: 15,
+                          margin: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < _pin.length ? h.accent : Colors.transparent,
+                            border: Border.all(color: i < _pin.length ? h.accent : h.soft, width: 1.6),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 30),
+              for (final row in const ['123', '456', '789'])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    children: [
+                      for (final d in row.split(''))
+                        key(
+                          Text(
+                            d,
+                            style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily),
+                          ),
+                          () => _press(d),
+                          d,
+                        ),
+                    ],
+                  ),
+                ),
+              Row(
+                children: [
+                  key(
+                    widget.onBiometric == null ? const SizedBox() : const Icon(Icons.fingerprint_rounded, size: 30),
+                    widget.onBiometric,
+                    tr('Use fingerprint or face'),
+                  ),
+                  key(
+                    Text(
+                      '0',
+                      style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily),
                     ),
-                ]),
+                    () => _press('0'),
+                    '0',
+                  ),
+                  key(const Icon(Icons.backspace_rounded, size: 22), _back, tr('Delete')),
+                ],
               ),
-            ),
-            const SizedBox(height: 30),
-            for (final row in const ['123', '456', '789'])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Row(children: [for (final d in row.split('')) key(Text(d, style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)), () => _press(d), d)]),
-              ),
-            Row(children: [
-              key(widget.onBiometric == null ? const SizedBox() : const Icon(Icons.fingerprint_rounded, size: 30), widget.onBiometric, 'Use fingerprint or face'),
-              key(Text('0', style: context.text.headlineSmall!.copyWith(fontFamily: context.text.bodyLarge!.fontFamily)), () => _press('0'), '0'),
-              key(const Icon(Icons.backspace_rounded, size: 22), _back, 'Delete'),
-            ]),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -305,7 +371,10 @@ class LemadMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [h.hero.$1, h.hero.$2]), borderRadius: BorderRadius.circular(size * .3)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [h.hero.$1, h.hero.$2]),
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
       child: CustomPaint(painter: Rosette(const Color(0xfff4f8f5))),
     );
   }
@@ -320,30 +389,30 @@ class NewPinPage extends StatefulWidget {
 
 class _NewPinPageState extends State<NewPinPage> {
   String? _first;
-  String _title = 'Choose a PIN';
+  String _title = tr('Choose a PIN');
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
-        body: PinPad(
-          title: _title,
-          onPin: (p) async {
-            if (_first == null) {
-              setState(() {
-                _first = p;
-                _title = 'Enter it again';
-              });
-              return true;
-            }
-            if (p != _first) {
-              setState(() {
-                _first = null;
-                _title = 'They were not the same. Choose a PIN';
-              });
-              return false;
-            }
-            Navigator.pop(context, p);
-            return true;
-          },
-        ),
-      );
+    appBar: AppBar(),
+    body: PinPad(
+      title: _title,
+      onPin: (p) async {
+        if (_first == null) {
+          setState(() {
+            _first = p;
+            _title = tr('Enter it again');
+          });
+          return true;
+        }
+        if (p != _first) {
+          setState(() {
+            _first = null;
+            _title = tr('They were not the same. Choose a PIN');
+          });
+          return false;
+        }
+        Navigator.pop(context, p);
+        return true;
+      },
+    ),
+  );
 }

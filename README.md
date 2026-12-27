@@ -17,6 +17,7 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 - **Shared budgets**: each person sends a code with what they spent by day and category. No server, no names, no messages.
 - **Charts** by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar. Money can be a river from where it came to where it went, bubbles, a ring to run a finger around, tiles, bars or lines, and what is left of the budget is water in a tank.
 - **Your own way**: categories, budgets, notes, cash, nine colours, six typefaces, the size of the text, the bar, and what is on the home page.
+- **Four languages**: English, አማርኛ, Afaan Oromoo and ትግርኛ.
 - **Search** by name, amount, reference, account or category, or any of them together.
 - **A lock** with PIN, fingerprint or face, a **summary each evening**, backups to export and import, and a spreadsheet.
 - **Good to know**, a page with everything that is easy to miss.
@@ -48,7 +49,7 @@ The same page works in any browser, on any computer. Paste messages, open a back
 
 ## Privacy
 
-There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors.
+There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors. The whole [privacy policy](https://abenezer-fekadu.github.io/lemad/privacy.html).
 
 The PIN keeps others out of the app. The data on the device is protected by the device itself, and backups are not encrypted, so keep them somewhere safe.
 
@@ -82,6 +83,10 @@ Each phone looks at `app/assets/pack.json` on `main` about once an hour while Le
 2. In `packages/engine`, run `dart run tool/pack.dart`. It writes the extractor into the pack.
 3. Run `dart test`, and push to `main`.
 
+### Languages
+
+The words are in `app/assets/lang`, one file for each language, by the English ones. `{0}` and `{1}` are filled in by the app and may change places. To correct a word, edit it there. The Amharic, Afaan Oromo and Tigrinya texts were not yet checked by native speakers, so corrections are welcome. `flutter test` says what is missing.
+
 ### Build
 
 ```sh
@@ -94,6 +99,14 @@ flutter test
 ### Release
 
 Raise `version` in `app/pubspec.yaml` (both parts: `1.1.0+2`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, publishes them, and updates the web app.
+
+The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
+
+```sh
+flutter build appbundle --release --dart-define=LEMAD_VERSION=1.1.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
+```
+
+The texts, pictures and answers for the store are in `store`.
 
 It needs two secrets, under Settings, Secrets and variables, Actions:
 
@@ -108,4 +121,4 @@ Keep the key. Android only updates an app with one that is signed by the same ke
 
 MIT, except the logos in `app/assets/banks`. They are trademarks of the banks and wallets, taken from [ethiopian-bank-logos](https://github.com/nikodimosn/ethiopian-bank-logos), and only say which account is which. Lemad is not made or endorsed by any of them. If yours should not be here, open an issue.
 
-The typefaces Hanken Grotesk, Bricolage Grotesque, Nunito, Fraunces, Space Grotesk and Sora are under the SIL Open Font License; the texts are in `app/assets/fonts`.
+The typefaces Hanken Grotesk, Bricolage Grotesque, Nunito, Fraunces, Space Grotesk, Sora and Noto Sans Ethiopic are under the SIL Open Font License; the texts are in `app/assets/fonts`.

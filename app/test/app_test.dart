@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Flow;
+import 'package:lemad/data/language.dart';
 import 'package:lemad/data/model.dart';
 import 'package:lemad/data/pin.dart';
 import 'package:lemad/data/settings.dart';
@@ -8,6 +9,7 @@ import 'package:lemad/data/store_memory.dart';
 import 'package:lemad/platform/updates.dart';
 import 'package:lemad/ui/app.dart';
 import 'package:lemad/ui/lock.dart';
+import 'package:lemad/ui/onboarding.dart';
 import 'package:lemad/ui/manage/about.dart';
 import 'package:lemad/ui/manage/appearance.dart';
 import 'package:lemad/ui/manage/categories.dart';
@@ -52,14 +54,32 @@ Future<void> show(WidgetTester t, AppModel m, {Size size = const Size(390, 844),
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final (family, file) in [('Hanken', 'HankenGrotesk'), ('Bricolage', 'BricolageGrotesque'), ('Nunito', 'Nunito'), ('Fraunces', 'Fraunces'), ('SpaceGrotesk', 'SpaceGrotesk'), ('Sora', 'Sora')]) {
+    for (final (family, file) in [
+      ('Hanken', 'HankenGrotesk'),
+      ('Bricolage', 'BricolageGrotesque'),
+      ('Nunito', 'Nunito'),
+      ('Fraunces', 'Fraunces'),
+      ('SpaceGrotesk', 'SpaceGrotesk'),
+      ('Sora', 'Sora'),
+      ('Ethiopic', 'NotoSansEthiopic'),
+    ]) {
       await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
     }
   });
 
-  for (final (name, size, text) in [('a small phone with large text', const Size(320, 640), 1.4), ('a phone', const Size(390, 844), 1.0), ('a desk', const Size(1280, 800), 1.0)]) {
+  for (final (name, size, text, lang) in [
+    ('a small phone with large text', const Size(320, 640), 1.4, 'en'),
+    ('a phone', const Size(390, 844), 1.0, 'en'),
+    ('a desk', const Size(1280, 800), 1.0, 'en'), //
+    for (final l in languages.keys.skip(1))
+      ('a small phone with large text in ${languages[l]}', const Size(320, 640), 1.4, l),
+  ]) {
     testWidgets('every page fits $name', (t) async {
       final m = await t.runAsync(demo) as AppModel;
+      m.settings.language = lang;
+      await t.runAsync(() => useLanguage(lang));
+      addTearDown(() => useLanguage('en'));
+      untranslated.clear();
       await show(t, m, size: size, text: text);
       Future<void> scroll() async {
         for (var i = 0; i < 5; i++) {
@@ -69,18 +89,41 @@ void main() {
       }
 
       for (final tab in ['Home', 'Activity', 'Insights', 'Manage']) {
-        await t.tap(find.bySemanticsLabel(tab).last);
+        await t.tap(find.bySemanticsLabel(tr(tab)).last);
         await t.pumpAndSettle();
         await scroll();
+        expect(t.takeException(), isNull, reason: tab);
       }
       final nav = t.state<NavigatorState>(find.byType(Navigator).first);
       final txn = m.ledger.txns.firstWhere((x) => !x.incoming && x.fees > 0);
       for (final page in <Widget>[
-        const AccountsPage(), AccountPage(m.ledger.accounts.first.id), const CategoriesPage(), CategoryPage(category: m.categories.first), const RulesPage(), const BudgetsPage(), //
-        const ExtractorsPage(), ExtractorPage(m.engine.extractors.last.key), FormatPage(extractor: m.engine.extractors.last), TeachPage(message: m.messages[txn.id]!), const HistoryPage(), //
-        const BanksPage(), const BankPage('cbe'), const MessagesPage(), MessagePage(txn.id), const ReviewPage(), const AppearancePage(), const HomeLayoutPage(), const SecurityPage(), //
+        const AccountsPage(),
+        AccountPage(m.ledger.accounts.first.id),
+        const CategoriesPage(),
+        CategoryPage(category: m.categories.first),
+        const RulesPage(),
+        const BudgetsPage(), //
+        const ExtractorsPage(),
+        ExtractorPage(m.engine.extractors.last.key),
+        FormatPage(extractor: m.engine.extractors.last),
+        TeachPage(message: m.messages[txn.id]!),
+        const HistoryPage(), //
+        const BanksPage(),
+        const BankPage('cbe'),
+        const MessagesPage(),
+        MessagePage(txn.id),
+        const ReviewPage(),
+        const AppearancePage(),
+        const HomeLayoutPage(),
+        const SecurityPage(), //
         const NotificationsPage(), const UpdatesPage(), const AboutPage(), const DataPage(), const PhonePage(), //
-        const FeesPage(), const CalendarPage(), const CheckPage(), const RestartPage(), const PublishPage(), const TipsPage(), const TogetherPage(),
+        const FeesPage(),
+        const CalendarPage(),
+        const CheckPage(),
+        const RestartPage(),
+        const PublishPage(),
+        const TipsPage(),
+        const TogetherPage(),
       ]) {
         nav.push(MaterialPageRoute<void>(builder: (_) => page));
         await t.pumpAndSettle();
@@ -89,8 +132,25 @@ void main() {
         nav.pop();
         await t.pumpAndSettle();
       }
+      // Names stay as they are.
+      expect(untranslated.difference({'Lemad', for (final b in m.engine.banks) b.name}), isEmpty);
     });
   }
+
+  testWidgets('another language is there at once', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    await show(t, m);
+    addTearDown(() => useLanguage('en'));
+    expect(find.bySemanticsLabel('Activity'), findsWidgets);
+    for (final (lang, word) in [('am', 'እንቅስቃሴ'), ('om', 'Sochii'), ('ti', 'ምንቅስቓስ'), ('en', 'Activity')]) {
+      await t.runAsync(() async {
+        await m.save((s) => s.language = lang);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel(word), findsWidgets, reason: lang);
+    }
+  });
 
   testWidgets('all charts in both calendars and all looks', (t) async {
     final m = await t.runAsync(demo) as AppModel;
@@ -98,12 +158,20 @@ void main() {
     await t.tap(find.bySemanticsLabel('Insights').last);
     for (final cal in CalendarKind.values) {
       for (final look in Look.values) {
-        for (final (chart, split) in [('bars', 'donut'), ('lines', 'tiles'), ('area', 'list'), ('map', 'river'), ('bars', 'bubbles')]) {
-          await m.save((s) => s
-            ..calendar = cal
-            ..look = look
-            ..chart = chart
-            ..split = split);
+        for (final (chart, split) in [
+          ('bars', 'donut'),
+          ('lines', 'tiles'),
+          ('area', 'list'),
+          ('map', 'river'),
+          ('bars', 'bubbles'),
+        ]) {
+          await m.save(
+            (s) => s
+              ..calendar = cal
+              ..look = look
+              ..chart = chart
+              ..split = split,
+          );
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
         }
@@ -114,13 +182,19 @@ void main() {
   testWidgets('every theme, typeface, size and bar', (t) async {
     final m = await t.runAsync(demo) as AppModel;
     await show(t, m, size: const Size(340, 740));
-    final all = [for (final a in accents.keys) (a, 'lemad', 1.0, 'glass'), for (final f in typefaces.keys) ('nile', f, 1.25, 'solid'), ('rose', 'soft', .9, 'colour')];
+    final all = [
+      for (final a in accents.keys) (a, 'lemad', 1.0, 'glass'),
+      for (final f in typefaces.keys) ('nile', f, 1.25, 'solid'),
+      ('rose', 'soft', .9, 'colour'),
+    ];
     for (final (accent, font, size, bar) in all) {
-      await m.save((s) => s
-        ..accent = accent
-        ..font = font
-        ..textSize = size
-        ..bar = bar);
+      await m.save(
+        (s) => s
+          ..accent = accent
+          ..font = font
+          ..textSize = size
+          ..bar = bar,
+      );
       await t.pumpAndSettle();
       for (final tab in ['Activity', 'Insights', 'Manage', 'Home']) {
         await t.tap(find.bySemanticsLabel(tab).last);
@@ -147,10 +221,18 @@ void main() {
     await m.save((s) => s.budget = 2500000);
     await t.tap(find.bySemanticsLabel('Insights').last);
     await t.pumpAndSettle();
-    for (final (chart, split) in [('lines', 'river'), ('area', 'bubbles'), ('map', 'tiles'), ('bars', 'list'), ('lines', 'donut')]) {
-      await m.save((s) => s
-        ..chart = chart
-        ..split = split);
+    for (final (chart, split) in [
+      ('lines', 'river'),
+      ('area', 'bubbles'),
+      ('map', 'tiles'),
+      ('bars', 'list'),
+      ('lines', 'donut'),
+    ]) {
+      await m.save(
+        (s) => s
+          ..chart = chart
+          ..split = split,
+      );
       for (var y = 0; y < 5; y++) {
         await t.dragFrom(const Offset(190, 420), Offset(0, y == 4 ? 2000 : -300));
         for (var i = 0; i < 5; i++) {
@@ -163,21 +245,31 @@ void main() {
   });
 
   testWidgets('what arrived while Lemad was set up is there when that is done', (t) async {
-    final m = await t.runAsync(() async {
-      final m = AppModel(MemoryStore(), clock: () => now);
-      await m.load();
-      m.settings
-        ..motion = false
-        ..autoUpdate = false
-        ..autoExtractors = false;
-      return m;
-    }) as AppModel;
+    final m =
+        await t.runAsync(() async {
+              final m = AppModel(MemoryStore(), clock: () => now);
+              await m.load();
+              m.settings
+                ..motion = false
+                ..autoUpdate = false
+                ..autoExtractors = false;
+              return m;
+            })
+            as AppModel;
     const channel = MethodChannel('lemad/native');
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async => c.method == 'drain'
-        ? [
-            {'sender': 'CBE', 'date': now.millisecondsSinceEpoch, 'body': 'Dear Sara your Account 1*****4821 has been Credited with ETB 5,000.00 from Hana Bekele, on 26/12/2026 at 10:00:00 with Ref No FT26360ABCDE Your Current Balance is ETB 7,250.00. Thank you for Banking with CBE!'},
-          ]
-        : null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (c) async => c.method == 'drain'
+          ? [
+              {
+                'sender': 'CBE',
+                'date': now.millisecondsSinceEpoch,
+                'body':
+                    'Dear Sara your Account 1*****4821 has been Credited with ETB 5,000.00 from Hana Bekele, on 26/12/2026 at 10:00:00 with Ref No FT26360ABCDE Your Current Balance is ETB 7,250.00. Thank you for Banking with CBE!',
+              },
+            ]
+          : null,
+    );
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
     await show(t, m);
     expect(m.ledger.txns, isEmpty);
@@ -190,11 +282,53 @@ void main() {
     expect(m.ledger.txns.single.p.amount, 500000);
   });
 
+  testWidgets('it says what it does with messages before Android asks', (t) async {
+    const channel = MethodChannel('lemad/native');
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      calls.add(c.method);
+      return const {'canReadSms', 'askSms'}.contains(c.method) ? false : null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final m =
+        await t.runAsync(() async {
+              final m = AppModel(MemoryStore(), clock: () => now);
+              await m.load();
+              m.settings.motion = false;
+              return m;
+            })
+            as AppModel;
+    await show(t, m, size: const Size(320, 640), text: 1.4);
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.byType(InboxUse), findsOneWidget);
+    expect(find.textContaining('also when Lemad is closed'), findsOneWidget);
+    expect(find.text('Privacy policy'), findsOneWidget);
+    expect(calls, isNot(contains('askSms')));
+    await t.tap(find.text('Allow reading messages'));
+    await t.pumpAndSettle();
+    expect(calls, contains('askSms'));
+    expect(find.textContaining('restricted settings'), play ? findsNothing : findsOneWidget);
+  });
+
+  testWidgets('the build for Google Play leaves new versions to it', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    await show(t, m);
+    t
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => const UpdatesPage()));
+    await t.pumpAndSettle();
+    expect(find.text('Look for a new version'), play ? findsNothing : findsOneWidget);
+    expect(find.text('Look for new versions'), play ? findsNothing : findsOneWidget);
+  });
+
   testWidgets('a day of the calendar opens', (t) async {
     final m = await t.runAsync(demo) as AppModel;
     for (final size in const [Size(320, 640), Size(1280, 800)]) {
       await show(t, m, size: size);
-      t.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const CalendarPage()));
+      t
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(MaterialPageRoute<void>(builder: (_) => const CalendarPage()));
       await t.pumpAndSettle();
       await t.tap(find.bySemanticsLabel(RegExp('^Today')).first);
       await t.pumpAndSettle();
@@ -268,10 +402,16 @@ void main() {
     m.settings
       ..onboarded = true
       ..motion = false;
-    await t.runAsync(() => m.ingest([RawMessage(sender: 'CBE', body: 'Birr 750.00 left your purse for Selam Books. Balance 1,250.00', date: now)]));
+    await t.runAsync(
+      () => m.ingest([
+        RawMessage(sender: 'CBE', body: 'Birr 750.00 left your purse for Selam Books. Balance 1,250.00', date: now),
+      ]),
+    );
     await show(t, m, size: const Size(390, 2400));
     final x = m.messages.values.single;
-    t.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => TeachPage(message: x)));
+    t
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => TeachPage(message: x)));
     await t.pumpAndSettle();
     for (final (field, word) in [('amount', '750.00'), ('name', 'Selam'), ('name', 'Books'), ('balance', '1,250.00')]) {
       await t.ensureVisible(find.text(field).first);

@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'words.dart';
 
 /// A bank or wallet whose messages are read.
 class Bank {
@@ -31,43 +32,45 @@ class Bank {
   final bool discovered;
   final bool enabled;
 
-  String get label => short ?? name;
+  String get label => short ?? tr(name);
 
   Bank copyWith({String? name, List<String>? senders, int? color, bool? enabled, bool? wallet}) => Bank(
-        id: id,
-        name: name ?? this.name,
-        short: name ?? short,
-        senders: senders ?? this.senders,
-        aliases: aliases,
-        wallet: wallet ?? this.wallet,
-        color: color ?? this.color,
-        discovered: discovered,
-        enabled: enabled ?? this.enabled,
-      );
+    id: id,
+    name: name ?? this.name,
+    short: name ?? short,
+    senders: senders ?? this.senders,
+    aliases: aliases,
+    wallet: wallet ?? this.wallet,
+    color: color ?? this.color,
+    discovered: discovered,
+    enabled: enabled ?? this.enabled,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        if (short != null) 'short': short,
-        'senders': senders,
-        'aliases': aliases,
-        if (wallet) 'wallet': true,
-        'color': color,
-        if (discovered) 'discovered': true,
-        if (!enabled) 'enabled': false,
-      };
+    'id': id,
+    'name': name,
+    if (short != null) 'short': short,
+    'senders': senders,
+    'aliases': aliases,
+    if (wallet) 'wallet': true,
+    'color': color,
+    if (discovered) 'discovered': true,
+    if (!enabled) 'enabled': false,
+  };
 
   factory Bank.fromJson(Map<String, Object?> j) => Bank(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        short: j['short'] as String?,
-        senders: [...(j['senders'] as List? ?? const []).cast<String>()],
-        aliases: [...(j['aliases'] as List? ?? const []).cast<String>()],
-        wallet: j['wallet'] as bool? ?? false,
-        color: j['color'] is String ? int.parse(j['color'] as String, radix: 16) | 0xff000000 : (j['color'] as num? ?? 0xff257de0).round(),
-        discovered: j['discovered'] as bool? ?? false,
-        enabled: j['enabled'] as bool? ?? true,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    short: j['short'] as String?,
+    senders: [...(j['senders'] as List? ?? const []).cast<String>()],
+    aliases: [...(j['aliases'] as List? ?? const []).cast<String>()],
+    wallet: j['wallet'] as bool? ?? false,
+    color: j['color'] is String
+        ? int.parse(j['color'] as String, radix: 16) | 0xff000000
+        : (j['color'] as num? ?? 0xff257de0).round(),
+    discovered: j['discovered'] as bool? ?? false,
+    enabled: j['enabled'] as bool? ?? true,
+  );
 }
 
 String plainSender(String s) => s.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
@@ -99,7 +102,10 @@ Bank? bankOfBody(String body, Iterable<Bank> banks) {
     (r'cbe ?birr', 'cbebirr'),
     (r'banking with cbe|\bcbe\.com\.et|\bcbe:', 'cbe'),
     (r'm-?pesa', 'mpesa'),
-    (r'using telebirr|e-money account|telebirr account balance|current telebirr balance|ethiotelecom\.et|^telebirr', 'telebirr'),
+    (
+      r'using telebirr|e-money account|telebirr account balance|current telebirr balance|ethiotelecom\.et|^telebirr',
+      'telebirr',
+    ),
     (r'bankofabyssinia|bank of abyssinia\.?\s*$', 'boa'),
     (r'awashbank\.com|awash bank', 'awash'),
     (r'dashen (?:bank|super)', 'dashen'),
@@ -113,7 +119,10 @@ Bank? bankOfBody(String body, Iterable<Bank> banks) {
     }
   }
   for (final b in banks) {
-    if (RegExp('bank(?:ing)? with ${RegExp.escape(b.label.toLowerCase())}|${RegExp.escape(b.name.toLowerCase())}\\W*\$').hasMatch(t)) return b;
+    if (RegExp(
+      'bank(?:ing)? with ${RegExp.escape(b.label.toLowerCase())}|${RegExp.escape(b.name.toLowerCase())}\\W*\$',
+    ).hasMatch(t))
+      return b;
   }
   return null;
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transactions">ምንቅስቓሳት</string>
+    <string name="transactions_about">ነፍሲ ወከፍ ምንቅስቓስ ከም ዝተፈጸመ</string>
+    <string name="daily">ጽማቝ መዓልቲ</string>
+    <string name="daily_about">ሎሚ ዝኣተወን ዝወጸን</string>
+    <string name="budgets">ባጀታት</string>
+    <string name="budgets_about">ባጀት ክውዳእ ክቐርብ ከሎ</string>
+    <string name="extractors">ቅርጽታት መልእኽቲ</string>
+    <string name="extractors_about">ባንክ መልእኽታቱ ክቕይር ወይ ሓደ ክርአ ከድልዮ ከሎ</string>
+    <string name="updates">ምሕዳሳት</string>
+    <string name="updates_about">ሓደስቲ ሕታማት ልማድ</string>
+    <string name="reading">ሓድሽ መልእኽቲ ይንበብ ኣሎ</string>
+    <string name="update_ready">ሓድሽ ሕታም ድሉው እዩ</string>
+    <string name="update_ready_about">ንምጽዓን ንልማድ ክፈቱ።</string>
+    <string name="update_failed">እቲ ምሕዳስ ኣይተጻዕነን</string>
+    <string name="no_reason">ኣንድሮይድ ምኽንያት ኣይሃበን።</string>
+</resources>

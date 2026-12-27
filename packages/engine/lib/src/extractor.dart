@@ -61,7 +61,8 @@ class Extractor {
     return _compiled == null ? 'The format cannot be read.' : null;
   }
 
-  static List<String> _words(String f) => f.replaceAll(_field, ' ').split(RegExp(r'[^A-Za-z]+')).where((w) => w.length > 1).toList();
+  static List<String> _words(String f) =>
+      f.replaceAll(_field, ' ').split(RegExp(r'[^A-Za-z]+')).where((w) => w.length > 1).toList();
 
   (RegExp, List<String>, String)? _compile() {
     final f = normalize(format);
@@ -75,7 +76,10 @@ class Extractor {
       // Spaces come and go between versions of the same message.
       for (final part in s.split(' ').indexed) {
         // Except behind a name, which would lose its end to a word like "on".
-        if (part.$1 > 0) out.write(part.$1 == 1 && s.startsWith(' ') && afterName && RegExp('^[A-Za-z]').hasMatch(part.$2) ? r'\s+' : r'\s*');
+        if (part.$1 > 0)
+          out.write(
+            part.$1 == 1 && s.startsWith(' ') && afterName && RegExp('^[A-Za-z]').hasMatch(part.$2) ? r'\s+' : r'\s*',
+          );
         out.write(RegExp.escape(part.$2));
       }
     }
@@ -146,45 +150,55 @@ class Extractor {
     );
   }
 
-  Extractor copyWith({String? id, String? format, Flow? flow, int? version, Origin? origin, bool? enabled, DateTime? created, String? note, String? sample}) => Extractor(
-        id: id ?? this.id,
-        bank: bank,
-        format: format ?? this.format,
-        flow: flow ?? this.flow,
-        kind: kind,
-        version: version ?? this.version,
-        origin: origin ?? this.origin,
-        enabled: enabled ?? this.enabled,
-        created: created ?? this.created,
-        note: note ?? this.note,
-        sample: sample ?? this.sample,
-      );
+  Extractor copyWith({
+    String? id,
+    String? format,
+    Flow? flow,
+    int? version,
+    Origin? origin,
+    bool? enabled,
+    DateTime? created,
+    String? note,
+    String? sample,
+  }) => Extractor(
+    id: id ?? this.id,
+    bank: bank,
+    format: format ?? this.format,
+    flow: flow ?? this.flow,
+    kind: kind,
+    version: version ?? this.version,
+    origin: origin ?? this.origin,
+    enabled: enabled ?? this.enabled,
+    created: created ?? this.created,
+    note: note ?? this.note,
+    sample: sample ?? this.sample,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'bank': bank,
-        'format': format,
-        'flow': flow.name,
-        if (kind != null) 'kind': kind!.name,
-        'version': version,
-        'origin': origin.name,
-        if (!enabled) 'enabled': false,
-        if (created != null) 'created': created!.toIso8601String(),
-        if (note != null) 'note': note,
-        if (sample != null) 'sample': sample,
-      };
+    'id': id,
+    'bank': bank,
+    'format': format,
+    'flow': flow.name,
+    if (kind != null) 'kind': kind!.name,
+    'version': version,
+    'origin': origin.name,
+    if (!enabled) 'enabled': false,
+    if (created != null) 'created': created!.toIso8601String(),
+    if (note != null) 'note': note,
+    if (sample != null) 'sample': sample,
+  };
 
   factory Extractor.fromJson(Map<String, Object?> j) => Extractor(
-        id: j['id'] as String,
-        bank: j['bank'] as String,
-        format: j['format'] as String,
-        flow: j['flow'] == 'incoming' ? Flow.incoming : Flow.outgoing,
-        kind: j['kind'] == null ? null : Kind.of(j['kind'] as String),
-        version: (j['version'] as num? ?? 1).round(),
-        origin: Origin.values.firstWhere((o) => o.name == j['origin'], orElse: () => Origin.pack),
-        enabled: j['enabled'] as bool? ?? true,
-        created: DateTime.tryParse(j['created'] as String? ?? ''),
-        note: j['note'] as String?,
-        sample: j['sample'] as String?,
-      );
+    id: j['id'] as String,
+    bank: j['bank'] as String,
+    format: j['format'] as String,
+    flow: j['flow'] == 'incoming' ? Flow.incoming : Flow.outgoing,
+    kind: j['kind'] == null ? null : Kind.of(j['kind'] as String),
+    version: (j['version'] as num? ?? 1).round(),
+    origin: Origin.values.firstWhere((o) => o.name == j['origin'], orElse: () => Origin.pack),
+    enabled: j['enabled'] as bool? ?? true,
+    created: DateTime.tryParse(j['created'] as String? ?? ''),
+    note: j['note'] as String?,
+    sample: j['sample'] as String?,
+  );
 }

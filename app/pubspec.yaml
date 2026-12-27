@@ -1,7 +1,7 @@
 name: lemad
 description: Reads bank messages and shows where the money goes. On the phone, and nowhere else.
 publish_to: none
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: ^3.8.0
@@ -9,6 +9,8 @@ environment:
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   material_ui: ^1.1.0
   lemad_engine:
@@ -32,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/pack.json
+    - assets/lang/
     - assets/banks/
     - assets/changes.json
     - assets/fonts/HankenGrotesk-OFL.txt
@@ -40,6 +43,7 @@ flutter:
     - assets/fonts/Fraunces-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
     - assets/fonts/Sora-OFL.txt
+    - assets/fonts/NotoSansEthiopic-OFL.txt
   fonts:
     - family: Hanken
       fonts:
@@ -59,3 +63,6 @@ flutter:
     - family: Sora
       fonts:
         - asset: assets/fonts/Sora.ttf
+    - family: Ethiopic
+      fonts:
+        - asset: assets/fonts/NotoSansEthiopic.ttf

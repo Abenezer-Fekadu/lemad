@@ -15,7 +15,11 @@ List<RawMessage> readMessages(String text, {required Iterable<Bank> banks, requi
         return [
           for (final m in j.whereType<Map<String, Object?>>())
             if ((m['body'] ?? m['text']) case final String body)
-              RawMessage(sender: '${m['sender'] ?? m['address'] ?? bankOfBody(body, banks)?.senders.first ?? ''}', body: body, date: _when(m['date'], body, now)),
+              RawMessage(
+                sender: '${m['sender'] ?? m['address'] ?? bankOfBody(body, banks)?.senders.first ?? ''}',
+                body: body,
+                date: _when(m['date'], body, now),
+              ),
         ];
       }
     } on FormatException {
@@ -27,7 +31,9 @@ List<RawMessage> readMessages(String text, {required Iterable<Bank> banks, requi
     String? sender, date;
     final lines = <String>[];
     for (final l in block.split('\n')) {
-      final h = lines.isEmpty ? RegExp(r'^\s*(from|sender|date)\s*:\s*(.+)$', caseSensitive: false).firstMatch(l) : null;
+      final h = lines.isEmpty
+          ? RegExp(r'^\s*(from|sender|date)\s*:\s*(.+)$', caseSensitive: false).firstMatch(l)
+          : null;
       if (h == null) {
         if (l.trim().isNotEmpty || lines.isNotEmpty) lines.add(l);
       } else if (h[1]!.toLowerCase() == 'date') {
@@ -38,14 +44,22 @@ List<RawMessage> readMessages(String text, {required Iterable<Bank> banks, requi
     }
     // Messages under each other, with a line between them.
     final parts = lines.join('\n').split(RegExp(r'\n\s*\n'));
-    final whole = parts.where((p) => RegExp(r'\d').hasMatch(p) && RegExp(r'ETB|Birr|\bBr\b', caseSensitive: false).hasMatch(p)).length < 2;
+    final whole =
+        parts
+            .where((p) => RegExp(r'\d').hasMatch(p) && RegExp(r'ETB|Birr|\bBr\b', caseSensitive: false).hasMatch(p))
+            .length <
+        2;
     for (final body in whole ? [parts.join('\n')] : parts) {
       if (body.trim().isEmpty) continue;
-      out.add(RawMessage(
-        sender: sender != null && bankOfSender(sender, banks) != null ? sender : bankOfBody(body, banks)?.senders.first ?? sender ?? '',
-        body: body.trim(),
-        date: _when(date, body, now),
-      ));
+      out.add(
+        RawMessage(
+          sender: sender != null && bankOfSender(sender, banks) != null
+              ? sender
+              : bankOfBody(body, banks)?.senders.first ?? sender ?? '',
+          body: body.trim(),
+          date: _when(date, body, now),
+        ),
+      );
     }
   }
   return out;
@@ -78,15 +92,28 @@ DateTime? readDate(String text) {
   } else if (own != null) {
     (y, m, d, end) = (int.parse(own[3]!), int.parse(own[2]!), int.parse(own[1]!), own.end);
   } else if (american != null && _months.contains(american[1]!.toLowerCase())) {
-    (y, m, d, end) = (int.parse(american[3]!), _months.indexOf(american[1]!.toLowerCase()) + 1, int.parse(american[2]!), american.end);
+    (y, m, d, end) = (
+      int.parse(american[3]!),
+      _months.indexOf(american[1]!.toLowerCase()) + 1,
+      int.parse(american[2]!),
+      american.end,
+    );
   } else if (named != null && _months.contains(named[2]!.toLowerCase())) {
-    (y, m, d, end) = (int.parse(named[3]!), _months.indexOf(named[2]!.toLowerCase()) + 1, int.parse(named[1]!), named.end);
+    (y, m, d, end) = (
+      int.parse(named[3]!),
+      _months.indexOf(named[2]!.toLowerCase()) + 1,
+      int.parse(named[1]!),
+      named.end,
+    );
   }
   // The day cannot be the month, so it was written the American way.
   if (m != null && d != null && m > 12 && d <= 12) (m, d) = (d, m);
   if (y == null || m! < 1 || m > 12 || d! < 1 || d > 31) return null;
   if (y < 100) y += 2000;
-  final c = RegExp(r'^\W{0,3}(?:at\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?', caseSensitive: false).firstMatch(text.substring(end));
+  final c = RegExp(
+    r'^\W{0,3}(?:at\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?',
+    caseSensitive: false,
+  ).firstMatch(text.substring(end));
   var h = int.tryParse(c?[1] ?? '') ?? 12;
   if (c?[4] != null) h = h % 12 + (c![4]!.toLowerCase() == 'pm' ? 12 : 0);
   return DateTime(y, m, d, h, int.tryParse(c?[2] ?? '') ?? 0, int.tryParse(c?[3] ?? '') ?? 0);
@@ -111,7 +138,11 @@ List<RawMessage> _xml(String t) {
   return [
     for (final m in RegExp(r'''<sms\b(?:"[^"]*"|'[^']*'|[^>"'])*>''').allMatches(t))
       if (attr(m[0]!, 'type') != '2')
-        if ((attr(m[0]!, 'address'), attr(m[0]!, 'body'), int.tryParse(attr(m[0]!, 'date') ?? '')) case (final a?, final b?, final d?))
+        if ((attr(m[0]!, 'address'), attr(m[0]!, 'body'), int.tryParse(attr(m[0]!, 'date') ?? '')) case (
+          final a?,
+          final b?,
+          final d?,
+        ))
           RawMessage(sender: a, body: b, date: DateTime.fromMillisecondsSinceEpoch(d)),
   ];
 }

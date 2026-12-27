@@ -47,7 +47,9 @@ Txn? refundOf(Txn t, List<Txn> all) {
   return null;
 }
 
-Verdict verdictOf(Txn t, List<Txn> all) => refundOf(t, all) != null ? Verdict.returned : (t.verified == null ? Verdict.written : (t.verified! ? Verdict.confirmed : Verdict.unclear));
+Verdict verdictOf(Txn t, List<Txn> all) => refundOf(t, all) != null
+    ? Verdict.returned
+    : (t.verified == null ? Verdict.written : (t.verified! ? Verdict.confirmed : Verdict.unclear));
 
 final _ref = RegExp(r'\b(?=[A-Za-z0-9-]*\d)(?=[A-Za-z0-9-]*[A-Za-z])[A-Za-z0-9-]{8,}\b');
 final _number = RegExp(r'(?<![\w.])\d[\d,]*(?:\.\d{1,2})?(?![\w])');
@@ -63,22 +65,32 @@ List<Checked> checkPayment(String query, List<Txn> txns, List<Failed> failed) {
   final refs = {for (final m in _ref.allMatches(q)) m[0]!.toLowerCase()};
   if (refs.isNotEmpty) {
     final hits = [
-      for (final f in failed) if (refs.any((r) => within(f.body, r))) Checked(Verdict.failed, failed: f),
-      for (final t in txns) if (refs.any((r) => t.p.ref?.toLowerCase() == r || within(t.entry.body, r))) of(t),
+      for (final f in failed)
+        if (refs.any((r) => within(f.body, r))) Checked(Verdict.failed, failed: f),
+      for (final t in txns)
+        if (refs.any((r) => t.p.ref?.toLowerCase() == r || within(t.entry.body, r))) of(t),
     ];
     // A receipt with a reference that nobody wrote about is no reason to show others of the same amount.
     if (hits.isNotEmpty || refs.length == 1) return hits;
   }
-  final amounts = {for (final m in _number.allMatches(q)) (double.parse(m[0]!.replaceAll(',', '')) * 100).round()}..remove(0);
+  final amounts = {for (final m in _number.allMatches(q)) (double.parse(m[0]!.replaceAll(',', '')) * 100).round()}
+    ..remove(0);
   final words = q.toLowerCase().split(RegExp(r'[^a-z]+')).where((w) => w.length > 2).toList();
   final long = q.length > 40;
   bool named(String s) => words.isEmpty || long || words.every(s.toLowerCase().contains);
   if (amounts.isEmpty && (words.isEmpty || long)) return const [];
   final hits = <(DateTime, Checked)>[
     for (final f in failed)
-      if (named(f.body) && (amounts.isEmpty || _number.allMatches(f.body).any((m) => amounts.contains((double.parse(m[0]!.replaceAll(',', '')) * 100).round())))) (f.date, Checked(Verdict.failed, failed: f)),
+      if (named(f.body) &&
+          (amounts.isEmpty ||
+              _number
+                  .allMatches(f.body)
+                  .any((m) => amounts.contains((double.parse(m[0]!.replaceAll(',', '')) * 100).round()))))
+        (f.date, Checked(Verdict.failed, failed: f)),
     for (final t in txns)
-      if ((amounts.isEmpty || amounts.contains(t.p.amount) || amounts.contains(t.p.total)) && named('${t.title} ${t.entry.body}')) (t.date, of(t)),
+      if ((amounts.isEmpty || amounts.contains(t.p.amount) || amounts.contains(t.p.total)) &&
+          named('${t.title} ${t.entry.body}'))
+        (t.date, of(t)),
   ]..sort((a, b) => b.$1.compareTo(a.$1));
   return [for (final h in hits.take(20)) h.$2];
 }
@@ -101,7 +113,8 @@ class Regular {
 List<Regular> regulars(List<Txn> txns, DateTime now) {
   final by = <(String, bool), List<Txn>>{};
   for (final t in txns) {
-    if (t.party == null && !const {Kind.fee, Kind.salary, Kind.interest, Kind.loan, Kind.savings}.contains(t.p.kind)) continue;
+    if (t.party == null && !const {Kind.fee, Kind.salary, Kind.interest, Kind.loan, Kind.savings}.contains(t.p.kind))
+      continue;
     if (t.earned > 0 || t.counts && t.spent > 0) (by[(nameKey(t.title), t.incoming)] ??= []).add(t);
   }
   final out = <Regular>[];
@@ -124,7 +137,15 @@ List<Regular> regulars(List<Txn> txns, DateTime now) {
     if (sums.last > sums.first * 2) continue;
     final d = l.first.date;
     final end = DateTime(d.year, d.month + 2, 0).day;
-    out.add(Regular(l.first.title, l.first, sums[sums.length ~/ 2], chain.length, DateTime(d.year, d.month + 1, d.day > end ? end : d.day)));
+    out.add(
+      Regular(
+        l.first.title,
+        l.first,
+        sums[sums.length ~/ 2],
+        chain.length,
+        DateTime(d.year, d.month + 1, d.day > end ? end : d.day),
+      ),
+    );
   }
   return out..sort((a, b) => a.next.compareTo(b.next));
 }

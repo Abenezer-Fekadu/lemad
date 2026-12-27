@@ -20,8 +20,10 @@ Future<AppModel> fresh([MemoryStore? store]) async {
 }
 
 RawMessage cbe(String body, [DateTime? d]) => RawMessage(sender: 'CBE', body: body, date: d ?? now);
-const credit = 'Dear Sara your Account 1*****4821 has been Credited with ETB 5,000.00 from Hana Bekele, on 26/12/2026 at 10:00:00 with Ref No FT26360ABCDE Your Current Balance is ETB 7,250.00. Thank you for Banking with CBE!';
-const debit = 'Dear Sara, You have transfered ETB 1,000.00 to Abel Tesfaye on 26/12/2026 at 12:00:00 from your account 1*****4821. Your account has been debited with a S.charge of ETB 10.00 and 15% VAT of ETB 1.50, with a total of ETB 1,011.50. Your Current Balance is ETB 6,238.50.';
+const credit =
+    'Dear Sara your Account 1*****4821 has been Credited with ETB 5,000.00 from Hana Bekele, on 26/12/2026 at 10:00:00 with Ref No FT26360ABCDE Your Current Balance is ETB 7,250.00. Thank you for Banking with CBE!';
+const debit =
+    'Dear Sara, You have transfered ETB 1,000.00 to Abel Tesfaye on 26/12/2026 at 12:00:00 from your account 1*****4821. Your account has been debited with a S.charge of ETB 10.00 and 15% VAT of ETB 1.50, with a total of ETB 1,011.50. Your Current Balance is ETB 6,238.50.';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,10 +64,12 @@ void main() {
   test('a backup brings everything back, but not the PIN', () async {
     final a = await fresh();
     await a.ingest([cbe(credit), cbe(debit)]);
-    await a.save((s) => s
-      ..salt = newSalt()
-      ..pin = 'secret'
-      ..budget = 100000);
+    await a.save(
+      (s) => s
+        ..salt = newSalt()
+        ..pin = 'secret'
+        ..budget = 100000,
+    );
     final file = await a.backup();
     expect(file, isNot(contains('secret')));
     final b = await fresh();
@@ -76,7 +80,13 @@ void main() {
   test('a damaged backup changes nothing', () async {
     final m = await fresh();
     await m.ingest([cbe(credit)]);
-    for (final bad in ['nonsense', '{}', '{"lemad":2}', '{"lemad":1,"messages":{"x":{"sender":1}}}', '{"lemad":1,"messages":[]}']) {
+    for (final bad in [
+      'nonsense',
+      '{}',
+      '{"lemad":2}',
+      '{"lemad":1,"messages":{"x":{"sender":1}}}',
+      '{"lemad":1,"messages":[]}',
+    ]) {
       await expectLater(m.restore(bad), throwsFormatException, reason: bad);
     }
     expect(m.messages, hasLength(1));
@@ -86,7 +96,14 @@ void main() {
     final m = await fresh();
     await m.ingest([cbe(debit)]);
     final before = m.engine.extractors.length;
-    await m.ingest([cbe(debit.replaceFirst('1,000.00 to', '2,000.00 to').replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '2,012.00'))]);
+    await m.ingest([
+      cbe(
+        debit
+            .replaceFirst('1,000.00 to', '2,000.00 to')
+            .replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total')
+            .replaceFirst('1,011.50', '2,012.00'),
+      ),
+    ]);
     expect(m.engine.extractors.length, before + 1);
     expect(m.events.first.kind, 'changed');
     expect(m.ledger.txns.where((t) => t.p.levy == 50), hasLength(1));
@@ -112,7 +129,9 @@ void main() {
     final pack = {
       'schema': 1,
       'version': m.packVersion + 1,
-      'banks': [const Bank(id: 'cbe', name: 'CBE', senders: ['CBE']).toJson()],
+      'banks': [
+        const Bank(id: 'cbe', name: 'CBE', senders: ['CBE']).toJson(),
+      ],
       'extractors': [Extractor(id: 'x', bank: 'cbe', format: 'Paid {amount} birr{*}', flow: Flow.outgoing).toJson()],
     };
     expect(await m.usePack(pack), isTrue);
@@ -149,7 +168,16 @@ void main() {
     await m.ingest([cbe('Dear Sara, ETB 40.00 was swallowed by Abel Tesfaye. Your Current Balance is ETB 60.00.')]);
     expect(m.ledger.txns, isEmpty);
     final pack = (jsonDecode(m.packWith({})) as Map).cast<String, Object?>();
-    pack['extractors'] = [...pack['extractors'] as List, {'id': 'swallow', 'bank': 'cbe', 'version': 1, 'flow': 'outgoing', 'format': '{*}ETB {amount} was swallowed by {party}. Your Current Balance is ETB {balance}.'}];
+    pack['extractors'] = [
+      ...pack['extractors'] as List,
+      {
+        'id': 'swallow',
+        'bank': 'cbe',
+        'version': 1,
+        'flow': 'outgoing',
+        'format': '{*}ETB {amount} was swallowed by {party}. Your Current Balance is ETB {balance}.',
+      },
+    ];
     expect(pack['version'], m.packVersion);
     expect(await m.usePack(pack), isTrue);
     expect((m.ledger.txns.single.p.amount, m.ledger.txns.single.p.party), (4000, 'Abel Tesfaye'));
@@ -160,14 +188,26 @@ void main() {
 
   test('what this phone learned can be given to others', () async {
     final a = await fresh();
-    await a.ingest([cbe(debit.replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '1,012.00'))]);
+    await a.ingest([
+      cbe(
+        debit
+            .replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total')
+            .replaceFirst('1,011.50', '1,012.00'),
+      ),
+    ]);
     expect(a.own, hasLength(1));
     final text = a.packWith({a.own.single.key});
     expect(text, isNot(contains('Sara')));
     expect(text, isNot(contains('Abel')));
     final b = await fresh();
     expect(await b.usePack((jsonDecode(text) as Map).cast()), isTrue);
-    await b.ingest([cbe(debit.replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total').replaceFirst('1,011.50', '1,012.00'))]);
+    await b.ingest([
+      cbe(
+        debit
+            .replaceFirst('with a total', 'and Disaster Response fund of ETB 0.50, with a total')
+            .replaceFirst('1,011.50', '1,012.00'),
+      ),
+    ]);
     expect((b.own.length, b.ledger.txns.single.p.levy), (0, 50));
   });
 
@@ -183,9 +223,11 @@ void main() {
   test('a budget with others', () async {
     final a = await fresh(), b = await fresh();
     await a.ingest([cbe(debit)]);
-    await a.save((s) => s
-      ..shareName = 'Sara'
-      ..shareId = 'a');
+    await a.save(
+      (s) => s
+        ..shareName = 'Sara'
+        ..shareId = 'a',
+    );
     final code = 'Copy all of this\n\n${a.myself.code}\n\nSent from my phone';
     expect(code, isNot(contains('Abel')));
     await b.putPerson(Person.read(code));
@@ -202,9 +244,14 @@ void main() {
   });
 
   test('every logo is there, and belongs to a bank', () {
-    final files = {for (final f in Directory('assets/banks').listSync()) f.uri.pathSegments.last.replaceFirst('.png', '')};
+    final files = {
+      for (final f in Directory('assets/banks').listSync()) f.uri.pathSegments.last.replaceFirst('.png', ''),
+    };
     expect(files, logos);
-    final banks = {for (final b in (jsonDecode(File('assets/pack.json').readAsStringSync()) as Map)['banks'] as List) (b as Map)['id']};
+    final banks = {
+      for (final b in (jsonDecode(File('assets/pack.json').readAsStringSync()) as Map)['banks'] as List)
+        (b as Map)['id'],
+    };
     expect(logos.difference(banks.cast()), {'kacha'});
   });
 
@@ -233,8 +280,16 @@ void main() {
     expect(hashPin('1234', s), isNot(hashPin('1235', s)));
     expect(hashPin('1234', s), isNot(hashPin('1234', newSalt())));
     // A known answer of PBKDF2-HMAC-SHA256.
-    expect(base64Decode(hashPin('password', base64Encode(utf8.encode('salt')), rounds: 1)).map((b) => b.toRadixString(16).padLeft(2, '0')).join(), '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b');
-    expect((waitAfter(4), waitAfter(5), waitAfter(6), waitAfter(100)), (Duration.zero, const Duration(seconds: 30), const Duration(minutes: 1), const Duration(hours: 1)));
+    expect(
+      base64Decode(
+        hashPin('password', base64Encode(utf8.encode('salt')), rounds: 1),
+      ).map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+      '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b',
+    );
+    expect(
+      (waitAfter(4), waitAfter(5), waitAfter(6), waitAfter(100)),
+      (Duration.zero, const Duration(seconds: 30), const Duration(minutes: 1), const Duration(hours: 1)),
+    );
   });
 
   test('versions', () {

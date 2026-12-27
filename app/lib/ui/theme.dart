@@ -71,8 +71,26 @@ class Hues extends ThemeExtension<Hues> {
   Color get fees => palette[0];
   Color tint(Color c, [double a = .14]) => Color.alphaBlend(c.withValues(alpha: dark ? a * 1.4 : a), surface);
 
-  static const _light = [Color(0xff257de0), Color(0xfff47230), Color(0xff00b894), Color(0xfff2a600), Color(0xffee7fac), Color(0xff008a17), Color(0xff6a4ce2), Color(0xffec4647)];
-  static const _dark = [Color(0xff338ced), Color(0xffe76624), Color(0xff00a888), Color(0xffd28e05), Color(0xffe24d8b), Color(0xff0aac23), Color(0xff9887ef), Color(0xffeb6263)];
+  static const _light = [
+    Color(0xff257de0),
+    Color(0xfff47230),
+    Color(0xff00b894),
+    Color(0xfff2a600),
+    Color(0xffee7fac),
+    Color(0xff008a17),
+    Color(0xff6a4ce2),
+    Color(0xffec4647),
+  ];
+  static const _dark = [
+    Color(0xff338ced),
+    Color(0xffe76624),
+    Color(0xff00a888),
+    Color(0xffd28e05),
+    Color(0xffe24d8b),
+    Color(0xff0aac23),
+    Color(0xff9887ef),
+    Color(0xffeb6263),
+  ];
 
   factory Hues.of(String accent, {required bool dark, bool black = false}) {
     final a = accents[accent] ?? accents.values.first;
@@ -135,8 +153,13 @@ class Hues extends ThemeExtension<Hues> {
   }
 }
 
-TextStyle _font(String? family, double size, double weight, Color c, {double height = 1.35, double spacing = 0}) => TextStyle(
+/// For the letters of Amharic and Tigrinya, which none of the typefaces has.
+const fallback = ['Ethiopic'];
+
+TextStyle _font(String? family, double size, double weight, Color c, {double height = 1.35, double spacing = 0}) =>
+    TextStyle(
       fontFamily: family,
+      fontFamilyFallback: fallback,
       fontSize: size,
       fontWeight: FontWeight.values[(weight / 100).round() - 1],
       fontVariations: [FontVariation.weight(weight)],
@@ -147,7 +170,10 @@ TextStyle _font(String? family, double size, double weight, Color c, {double hei
 
 extension Styles on TextStyle {
   /// The weight of a variable font.
-  TextStyle w(double weight) => copyWith(fontWeight: FontWeight.values[(weight / 100).round() - 1], fontVariations: [FontVariation.weight(weight)]);
+  TextStyle w(double weight) => copyWith(
+    fontWeight: FontWeight.values[(weight / 100).round() - 1],
+    fontVariations: [FontVariation.weight(weight)],
+  );
 
   /// Digits of one width, for columns and numbers that change.
   TextStyle get tabular => copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
@@ -156,26 +182,27 @@ extension Styles on TextStyle {
 ThemeData themeOf(Settings s, {required bool dark}) {
   final h = Hues.of(s.accent, dark: dark, black: s.look == Look.black);
   final Typeface(:title, :body) = typefaces[s.font] ?? typefaces.values.first;
-  final scheme = ColorScheme.fromSeed(seedColor: h.accent, brightness: dark ? Brightness.dark : Brightness.light).copyWith(
-    primary: h.accent,
-    onPrimary: h.onAccent,
-    surface: h.ground,
-    onSurface: h.ink,
-    onSurfaceVariant: h.soft,
-    outline: h.soft,
-    outlineVariant: h.line,
-    error: h.bad,
-    surfaceTint: Colors.transparent,
-    primaryContainer: h.tint(h.accent, .16),
-    onPrimaryContainer: h.ink,
-    secondaryContainer: h.tint(h.accent, .16),
-    onSecondaryContainer: h.ink,
-    surfaceContainerLowest: h.surface,
-    surfaceContainerLow: h.surface,
-    surfaceContainer: h.surface,
-    surfaceContainerHigh: h.surface,
-    surfaceContainerHighest: h.raised,
-  );
+  final scheme = ColorScheme.fromSeed(seedColor: h.accent, brightness: dark ? Brightness.dark : Brightness.light)
+      .copyWith(
+        primary: h.accent,
+        onPrimary: h.onAccent,
+        surface: h.ground,
+        onSurface: h.ink,
+        onSurfaceVariant: h.soft,
+        outline: h.soft,
+        outlineVariant: h.line,
+        error: h.bad,
+        surfaceTint: Colors.transparent,
+        primaryContainer: h.tint(h.accent, .16),
+        onPrimaryContainer: h.ink,
+        secondaryContainer: h.tint(h.accent, .16),
+        onSecondaryContainer: h.ink,
+        surfaceContainerLowest: h.surface,
+        surfaceContainerLow: h.surface,
+        surfaceContainer: h.surface,
+        surfaceContainerHigh: h.surface,
+        surfaceContainerHighest: h.raised,
+      );
   final text = TextTheme(
     displayMedium: _font(body, 40, 640, h.ink, height: 1.1, spacing: -1),
     displaySmall: _font(body, 30, 640, h.ink, height: 1.15, spacing: -.6),
@@ -195,10 +222,18 @@ ThemeData themeOf(Settings s, {required bool dark}) {
   return ThemeData(
     colorScheme: scheme,
     fontFamily: body,
+    fontFamilyFallback: fallback,
     textTheme: text,
     scaffoldBackgroundColor: h.ground,
     extensions: [h],
-    floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: h.accent, foregroundColor: h.onAccent, elevation: 0, highlightElevation: 0, shape: round, extendedTextStyle: text.labelLarge),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: h.accent,
+      foregroundColor: h.onAccent,
+      elevation: 0,
+      highlightElevation: 0,
+      shape: round,
+      extendedTextStyle: text.labelLarge,
+    ),
     dividerTheme: DividerThemeData(color: h.line, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(
       backgroundColor: h.ground,
@@ -208,12 +243,31 @@ ThemeData themeOf(Settings s, {required bool dark}) {
       centerTitle: false,
       titleSpacing: 4,
       titleTextStyle: text.titleLarge,
-      systemOverlayStyle: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
+      systemOverlayStyle: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+      ),
     ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(64, 50), shape: round, textStyle: text.labelLarge, elevation: 0)),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 50),
+        shape: round,
+        textStyle: text.labelLarge,
+        elevation: 0,
+      ),
+    ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 50), shape: round, side: BorderSide(color: h.line, width: 1.5), foregroundColor: h.ink, textStyle: text.labelLarge)),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48), shape: round, textStyle: text.labelLarge)),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 50),
+        shape: round,
+        side: BorderSide(color: h.line, width: 1.5),
+        foregroundColor: h.ink,
+        textStyle: text.labelLarge,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48), shape: round, textStyle: text.labelLarge),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: h.raised,
@@ -222,10 +276,15 @@ ThemeData themeOf(Settings s, {required bool dark}) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: h.accent, width: 2)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: h.accent, width: 2),
+      ),
     ),
     switchTheme: SwitchThemeData(
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : h.soft),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Colors.transparent : h.soft,
+      ),
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? h.onAccent : h.soft),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -237,17 +296,34 @@ ThemeData themeOf(Settings s, {required bool dark}) {
       constraints: const BoxConstraints(maxWidth: 640),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: h.surface, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)), titleTextStyle: text.headlineSmall, contentTextStyle: text.bodyMedium),
+    dialogTheme: DialogThemeData(
+      backgroundColor: h.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: text.headlineSmall,
+      contentTextStyle: text.bodyMedium,
+    ),
     snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating, backgroundColor: h.ink, contentTextStyle: text.bodyMedium!.copyWith(color: h.ground), actionTextColor: h.ground, elevation: 0, shape: round),
-    tooltipTheme: TooltipThemeData(decoration: BoxDecoration(color: h.ink, borderRadius: BorderRadius.circular(8)), textStyle: text.labelSmall!.copyWith(color: h.ground)),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: h.ink,
+      contentTextStyle: text.bodyMedium!.copyWith(color: h.ground),
+      actionTextColor: h.ground,
+      elevation: 0,
+      shape: round,
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: h.ink, borderRadius: BorderRadius.circular(8)),
+      textStyle: text.labelSmall!.copyWith(color: h.ground),
+    ),
     splashFactory: InkSparkle.splashFactory,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+      },
+    ),
   );
 }

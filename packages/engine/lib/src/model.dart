@@ -17,8 +17,7 @@ enum Kind {
   savings,
   reversal;
 
-  static Kind of(String? name) =>
-      Kind.values.firstWhere((k) => k.name == name, orElse: () => Kind.transfer);
+  static Kind of(String? name) => Kind.values.firstWhere((k) => k.name == name, orElse: () => Kind.transfer);
 }
 
 class RawMessage {
@@ -83,60 +82,59 @@ class Parsed {
     double? confidence,
     String? extractor,
     int? extractorVersion,
-  }) =>
-      Parsed(
-        flow: flow ?? this.flow,
-        kind: kind ?? this.kind,
-        amount: amount ?? this.amount,
-        fee: fee ?? this.fee,
-        vat: vat ?? this.vat,
-        levy: levy ?? this.levy,
-        balance: balance,
-        party: party ?? this.party,
-        partyAccount: partyAccount,
-        account: account ?? this.account,
-        ref: ref,
-        owner: owner,
-        confidence: confidence ?? this.confidence,
-        extractor: extractor ?? this.extractor,
-        extractorVersion: extractorVersion ?? this.extractorVersion,
-      );
+  }) => Parsed(
+    flow: flow ?? this.flow,
+    kind: kind ?? this.kind,
+    amount: amount ?? this.amount,
+    fee: fee ?? this.fee,
+    vat: vat ?? this.vat,
+    levy: levy ?? this.levy,
+    balance: balance,
+    party: party ?? this.party,
+    partyAccount: partyAccount,
+    account: account ?? this.account,
+    ref: ref,
+    owner: owner,
+    confidence: confidence ?? this.confidence,
+    extractor: extractor ?? this.extractor,
+    extractorVersion: extractorVersion ?? this.extractorVersion,
+  );
 
   Map<String, Object?> toJson() => {
-        'flow': flow.name,
-        'kind': kind.name,
-        'amount': amount,
-        if (fee != 0) 'fee': fee,
-        if (vat != 0) 'vat': vat,
-        if (levy != 0) 'levy': levy,
-        if (balance != null) 'balance': balance,
-        if (party != null) 'party': party,
-        if (partyAccount != null) 'partyAccount': partyAccount,
-        if (account != null) 'account': account,
-        if (ref != null) 'ref': ref,
-        if (owner != null) 'owner': owner,
-        'confidence': confidence,
-        if (extractor != null) 'extractor': extractor,
-        if (extractorVersion != null) 'extractorVersion': extractorVersion,
-      };
+    'flow': flow.name,
+    'kind': kind.name,
+    'amount': amount,
+    if (fee != 0) 'fee': fee,
+    if (vat != 0) 'vat': vat,
+    if (levy != 0) 'levy': levy,
+    if (balance != null) 'balance': balance,
+    if (party != null) 'party': party,
+    if (partyAccount != null) 'partyAccount': partyAccount,
+    if (account != null) 'account': account,
+    if (ref != null) 'ref': ref,
+    if (owner != null) 'owner': owner,
+    'confidence': confidence,
+    if (extractor != null) 'extractor': extractor,
+    if (extractorVersion != null) 'extractorVersion': extractorVersion,
+  };
 
   factory Parsed.fromJson(Map<String, Object?> j) => Parsed(
-        flow: j['flow'] == 'incoming' ? Flow.incoming : Flow.outgoing,
-        kind: Kind.of(j['kind'] as String?),
-        amount: (j['amount'] as num).round(),
-        fee: (j['fee'] as num? ?? 0).round(),
-        vat: (j['vat'] as num? ?? 0).round(),
-        levy: (j['levy'] as num? ?? 0).round(),
-        balance: (j['balance'] as num?)?.round(),
-        party: j['party'] as String?,
-        partyAccount: j['partyAccount'] as String?,
-        account: j['account'] as String?,
-        ref: j['ref'] as String?,
-        owner: j['owner'] as String?,
-        confidence: (j['confidence'] as num? ?? 1).toDouble(),
-        extractor: j['extractor'] as String?,
-        extractorVersion: (j['extractorVersion'] as num?)?.round(),
-      );
+    flow: j['flow'] == 'incoming' ? Flow.incoming : Flow.outgoing,
+    kind: Kind.of(j['kind'] as String?),
+    amount: (j['amount'] as num).round(),
+    fee: (j['fee'] as num? ?? 0).round(),
+    vat: (j['vat'] as num? ?? 0).round(),
+    levy: (j['levy'] as num? ?? 0).round(),
+    balance: (j['balance'] as num?)?.round(),
+    party: j['party'] as String?,
+    partyAccount: j['partyAccount'] as String?,
+    account: j['account'] as String?,
+    ref: j['ref'] as String?,
+    owner: j['owner'] as String?,
+    confidence: (j['confidence'] as num? ?? 1).toDouble(),
+    extractor: j['extractor'] as String?,
+    extractorVersion: (j['extractorVersion'] as num?)?.round(),
+  );
 }
 
 // Some carriers drop the space where they break a message.

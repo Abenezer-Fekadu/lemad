@@ -1,8 +1,13 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The build for Google Play: flutter build appbundle --dart-define=LEMAD_STORE=play
+val play = (findProperty("dart-defines") as String?).orEmpty().split(",").any { String(Base64.getDecoder().decode(it)) == "LEMAD_STORE=play" }
 
 // The key that every version is signed with. Android only installs an update that has the same one.
 val key: String? = System.getenv("LEMAD_KEYSTORE")
@@ -27,7 +32,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "PLAY", "$play")
     }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Google Play installs new versions, so there is nothing in it that could.
+    if (play) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
 
     signingConfigs {
         if (key != null) create("release") {
@@ -42,9 +55,9 @@ android {
         }
     }
 
-    // Half the download, which matters on a slow connection.
+    // Half the download, which matters on a slow connection. Google Play packs its own.
     packaging {
-        jniLibs.useLegacyPackaging = true
+        jniLibs.useLegacyPackaging = !play
     }
 
     buildTypes {
@@ -65,6 +78,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// The logos belong to the banks, so they are not in the build for Google Play.
+if (play) tasks.configureEach {
+    if (name.startsWith("copyFlutterAssets")) doLast { outputs.files.forEach { it.walk().filter { d -> d.path.endsWith("flutter_assets/assets/banks") }.toList().forEach { d -> d.deleteRecursively() } } }
 }
 
 dependencies {
