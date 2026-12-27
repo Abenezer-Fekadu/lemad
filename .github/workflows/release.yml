@@ -3,6 +3,7 @@ name: Release
 # A new version in app/pubspec.yaml makes a release: a signed APK for Android and an IPA for iPhones.
 # The bundle for Google Play is made with it, and kept under the run for whoever uploads it there.
 # Every push also updates the web app.
+# GitHub sometimes has no Mac free, and then the IPA is missing. Running this by hand builds it for the newest release.
 on:
   push:
     branches: [main]
@@ -22,6 +23,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       build: ${{ steps.plan.outputs.build }}
       release: ${{ steps.plan.outputs.release }}
+      ios: ${{ steps.plan.outputs.ios }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -32,13 +34,16 @@ jobs:
           full=$(sed -n 's/^version: *//p' app/pubspec.yaml)
           version=${full%%+*}
           release=true
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          ios=true
+          if files=$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
             release=false
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || grep -q '\.ipa$' <<< "$files"; then ios=false; fi
           elif [ "$HAS_KEY" != true ]; then
             release=false
+            ios=false
             echo "::warning::There is no signing key yet, so version $version was not released. Add the secrets LEMAD_KEYSTORE_BASE64 and LEMAD_KEYSTORE_PASSWORD, and run this again."
           fi
-          { echo "version=$version"; echo "build=${full##*+}"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+          { echo "version=$version"; echo "build=${full##*+}"; echo "release=$release"; echo "ios=$ios"; } >> "$GITHUB_OUTPUT"
 
   test:
     runs-on: ubuntu-latest
@@ -91,22 +96,30 @@ jobs:
   # Not signed: AltStore and SideStore sign it with the Apple account of whoever installs it.
   ios:
     needs: [plan, test]
-    if: needs.plan.outputs.release == 'true'
-    runs-on: macos-latest
+    if: needs.plan.outputs.ios == 'true'
+    # There are other Macs for the second try, as the usual ones may still be taken.
+    runs-on: ${{ needs.plan.outputs.release == 'true' && 'macos-latest' || 'macos-15-intel' }}
     continue-on-error: true
+    outputs:
+      built: ${{ steps.build.outputs.built }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # For a release that is already there, what it was made from.
+          ref: ${{ needs.plan.outputs.release != 'true' && format('v{0}', needs.plan.outputs.version) || '' }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: app/pubspec.yaml
           cache: true
       - name: Build
+        id: build
         working-directory: app
         run: |
           flutter build ios --release --no-codesign --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
           zip -qry lemad-${{ needs.plan.outputs.version }}.ipa Payload
+          echo built=true >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: release-ios
@@ -115,7 +128,7 @@ jobs:
 
   publish:
     needs: [plan, android, ios]
-    if: ${{ !cancelled() && needs.android.result == 'success' }}
+    if: ${{ !cancelled() && (needs.android.result == 'success' || (needs.plan.outputs.release != 'true' && needs.ios.outputs.built == 'true')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -130,6 +143,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
+          if [ "${{ needs.plan.outputs.release }}" != true ]; then
+            gh release upload "v$VERSION" files/*
+            exit
+          fi
           python3 tool/notes.py "$VERSION" > notes.md
           gh release create "v$VERSION" files/* --title "Lemad $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
 
