@@ -15,6 +15,28 @@ object Queue {
     fun add(context: Context, sender: String, body: String, date: Long) =
         file(context).appendText(JSONObject().put("sender", sender).put("body", body).put("date", date).toString() + "\n")
 
+    private fun acts(context: Context) = File(context.noBackupFilesDir, "acts.jsonl")
+
+    fun isEmpty(context: Context) = !file(context).exists() && !acts(context).exists()
+
+    /** What was pressed in a notification, and what was written there. */
+    @Synchronized
+    fun act(context: Context, act: String, text: String?) =
+        acts(context).appendText(JSONObject().put("act", act).put("text", text ?: "").toString() + "\n")
+
+    @Synchronized
+    fun drainActs(context: Context): List<Map<String, String>> {
+        val f = acts(context)
+        if (!f.exists()) return emptyList()
+        return f.readLines().mapNotNull {
+            try {
+                JSONObject(it).let { j -> mapOf("act" to j.getString("act"), "text" to j.getString("text")) }
+            } catch (e: Exception) {
+                null
+            }
+        }.also { f.delete() }
+    }
+
     @Synchronized
     fun drain(context: Context): List<Map<String, Any?>> {
         val f = file(context)

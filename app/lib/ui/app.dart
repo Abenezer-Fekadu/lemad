@@ -56,6 +56,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     unawaited(_speak());
     Native.instance
       ..onArrived = _m.takeArrived
+      ..onWork = ((task) => task == 'upkeep' ? widget.updates.upkeep(_m) : _m.work(task))
       ..onOpened = _open;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Native.instance.start();
@@ -102,8 +103,11 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
 
   Future<void> _resume() async {
     if (!_m.settings.onboarded) return;
+    await _m.takeActs();
     await _m.takeArrived();
     await _m.catchUp();
+    // If the alarm did not get through.
+    if (!_m.settings.demo && await Native.instance.dayDue()) await _m.tellDay();
     if (DateTime.now().difference(_looked) < const Duration(hours: 1)) return;
     _looked = DateTime.now();
     await _m.applySchedule();
@@ -119,10 +123,17 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
       _nav.currentState?.popUntil((r) => r.isFirst);
       if (payload.startsWith('txn:')) {
         openTxn(c, payload.substring(4));
+      } else if (payload.startsWith('category:')) {
+        if (_m.txn(payload.substring(9)) case final t?) {
+          openTxn(c, t.id);
+          chooseCategory(c, t);
+        }
       } else {
         switch (payload) {
           case 'day':
             openDay(c, _m.now);
+          case 'cash':
+            addCash(c);
           case 'extractors':
             c.go<void>(const HistoryPage());
           case 'review':

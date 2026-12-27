@@ -2,6 +2,7 @@ package app.lemad
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,9 +10,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.provider.Telephony
 import android.view.WindowManager
+import androidx.core.app.NotificationManagerCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -24,7 +27,7 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
     private var asking: Pair<Int, MethodChannel.Result>? = null
     private var ready = false
     private var payload: String? = null
-    var onDone: (() -> Unit)? = null
+    var onReady: (() -> Unit)? = null
 
     /** A notification was tapped, or the app was opened by one. */
     fun opened(intent: Intent?) {
@@ -33,10 +36,14 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         if (ready) channel.invokeMethod("opened", p) else payload = p
     }
 
-    /** True if the app is there to take the messages that wait in the queue. */
-    fun arrived(): Boolean {
+    /** True if the Dart side is there to do [task]. It says so by [done] when it is through. */
+    fun work(task: String, done: () -> Unit): Boolean {
         if (!ready) return false
-        channel.invokeMethod("arrived", null)
+        channel.invokeMethod("work", task, object : MethodChannel.Result {
+            override fun success(result: Any?) = done()
+            override fun error(code: String, message: String?, details: Any?) = done()
+            override fun notImplemented() = done()
+        })
         return true
     }
 
@@ -48,7 +55,19 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
     }
 
     private fun can(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-    private fun canNotify() = Build.VERSION.SDK_INT < 33 || can(Manifest.permission.POST_NOTIFICATIONS)
+    private fun canNotify() = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /** What may keep Lemad from hearing of messages while it is closed. */
+    private fun health(): Map<String, Any?> {
+        val power = context.getSystemService(PowerManager::class.java)
+        val limited = Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
+        return mapOf(
+            "free" to (power.isIgnoringBatteryOptimizations(context.packageName) && !limited),
+            "limited" to limited,
+            "starts" to (Autostart.find(context) != null),
+            "caught" to Daily.prefs(context).getLong("caught", 0),
+        )
+    }
 
     private fun ask(code: Int, permissions: Array<String>, result: MethodChannel.Result) {
         val a = activity ?: return result.success(false)
@@ -81,6 +100,7 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
                 ready = true
                 result.success(payload)
                 payload = null
+                onReady?.invoke()
             }
             "canReadSms" -> result.success(can(Manifest.permission.READ_SMS) && can(Manifest.permission.RECEIVE_SMS))
             "askSms" -> ask(SMS, arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS), result)
@@ -89,6 +109,16 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             "canNotify" -> result.success(canNotify())
             "askNotify" -> if (Build.VERSION.SDK_INT >= 33) ask(NOTIFY, arrayOf(Manifest.permission.POST_NOTIFICATIONS), result) else result.success(true)
             "readInbox" -> later(result) { inbox((call.arguments as Number).toLong()) }
+            "drainActs" -> later(result) { Queue.drainActs(context) }
+            "dayDue" -> result.success(Daily.due(context))
+            "dayTold" -> {
+                Daily.told(context)
+                result.success(null)
+            }
+            "health" -> result.success(health())
+            "batterySettings" -> start(result, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            "startSettings" -> Autostart.find(context)?.let { start(result, it) } ?: result.success(false)
+            "notifySettings" -> start(result, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             "drain" -> later(result) { Queue.drain(context) }
             "notify" -> {
                 Notifier.show(context, call.arguments as Map<*, *>)
@@ -115,10 +145,6 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             "sdk" -> result.success(Build.VERSION.SDK_INT)
             "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null))
             "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
-            "done" -> {
-                result.success(null)
-                onDone?.invoke()
-            }
             else -> result.notImplemented()
         }
     }

@@ -444,8 +444,19 @@ class AppModel extends ChangeNotifier {
     if (raw.isNotEmpty) await ingest(raw, live: true);
   }
 
+  /// What Android asks for, whether or not there is a screen. Each of these can come twice, and does no harm then.
+  Future<void> work(String task) async {
+    if (!settings.onboarded || settings.demo) return;
+    await takeActs();
+    await takeArrived();
+    if (task == 'messages') return;
+    await catchUp(live: true);
+    if (task == 'day' && await Native.instance.dayDue()) await tellDay();
+  }
+
   /// Looks through the inbox for what was missed, or through all of it the first time.
-  Future<void> catchUp({bool everything = false, bool show = false}) async {
+  /// With [live], what is found is told about as if it had just come: no one is looking at the app.
+  Future<void> catchUp({bool everything = false, bool show = false, bool live = false}) async {
     if (settings.demo) return;
     inboxAllowed = await Native.instance.canReadSms();
     if (!inboxAllowed) return;
@@ -455,7 +466,14 @@ class AppModel extends ChangeNotifier {
         : DateTime.fromMillisecondsSinceEpoch(last.round()).subtract(const Duration(days: 2));
     final start = now;
     final raw = await Native.instance.readInbox(since);
-    await ingest(raw, show: show);
+    final found = await ingest(raw, show: show, live: live);
+    if (!live && !everything && last != null) {
+      // Those that Android should have handed over. The newest may just be on their way.
+      final n = found
+          .where((m) => m.status == Status.transaction && start.difference(m.date) > const Duration(minutes: 3))
+          .length;
+      if (n > 0) await save((s) => s.missed += n);
+    }
     await _store.put(C.meta, {
       'inbox': {'date': start.millisecondsSinceEpoch},
     });
@@ -514,20 +532,110 @@ class AppModel extends ChangeNotifier {
     );
   }
 
+  /// Shows a transaction as a notification, with what can be done about it. [quiet] is for one that was changed there.
+  Future<void> tellTxn(Txn t, {bool quiet = false}) {
+    final (title, body) = describeTxn(t);
+    final today = Totals();
+    ledger.txns.where((x) => dayOf(x.date) == dayOf(t.date)).forEach(today.add);
+    String act(String what, [Doc more = const {}]) => jsonEncode({'do': what, 'txn': t.id, ...more});
+    return Native.instance.notify(
+      id: _id(t.id),
+      channel: 'transactions',
+      title: title,
+      body: body,
+      more: [
+        t.own ? tr('Between your accounts') : t.category.label,
+        nameOf(t.account),
+        if (t.fees > 0 && t.p.kind != Kind.fee) tr('Fee {0}', [money(t.fees)]),
+        if (t.p.balance != null) tr('Balance {0}', [money(t.p.balance!)]),
+        if (t.note != null) tr('Note: {0}', [t.note]),
+        if (!t.incoming && today.spent > 0 && dayOf(t.date) == dayOf(now)) tr('Spent today: {0}', [money(today.spent)]),
+      ].join('\n'),
+      payload: 'txn:${t.id}',
+      bank: t.account.bank.id,
+      when: t.date,
+      quiet: quiet,
+      actions: [
+        if (!t.own)
+          if (_vague.contains(t.category.id))
+            for (final c in likely(t)) NoteAction(c.label, act: act('category', {'to': c.id}))
+          else
+            NoteAction.open(tr('Change category'), 'category:${t.id}'),
+        NoteAction(
+          t.note == null ? tr('Add a note') : tr('Change the note'),
+          act: act('note'),
+          hint: tr('What was it for?'),
+        ),
+      ],
+    );
+  }
+
+  /// Categories that say little, so a better one is offered.
+  static const _vague = {'other-out', 'people', 'other-in', 'received'};
+
+  /// The two categories that [t] most likely belongs in: what was chosen for this name before, then what is used most.
+  List<Category> likely(Txn t) {
+    final side = t.incoming ? Side.income : Side.expense;
+    final score = <String, int>{
+      if (side == Side.expense) ...{'food': 2, 'transport': 1} else ...{'salary': 2, 'business': 1},
+    };
+    for (final x in ledger.txns) {
+      if (x.id == t.id || x.own || x.incoming != t.incoming) continue;
+      final same = t.party != null && nameKey(x.party) == nameKey(t.party);
+      score.update(x.category.id, (n) => n + (same ? 1000 : 3), ifAbsent: () => same ? 1000 : 3);
+    }
+    const never = {..._vague, 'cash', 'fees', 'loan-out', 'loan-in', 'deposit', 'interest', 'refund'};
+    final fit = categories.where((c) => c.side == side && !never.contains(c.id)).toList();
+    final order = {for (final (i, c) in fit.indexed) c.id: (score[c.id] ?? 0) * 100 - i};
+    fit.sort((a, b) => order[b.id]!.compareTo(order[a.id]!));
+    return fit.take(2).toList();
+  }
+
+  /// Does what was pressed in notifications, and shows there that it is done.
+  Future<void> takeActs() async {
+    if (settings.demo) return;
+    for (final (act, text) in await Native.instance.drainActs()) {
+      try {
+        await doAct((jsonDecode(act) as Map).cast(), text);
+      } on Object catch (e) {
+        debugPrint('$e');
+      }
+    }
+  }
+
+  @visibleForTesting
+  Future<void> doAct(Doc act, String text) async {
+    if (act['do'] == 'dismiss') {
+      final m = messages[act['msg']];
+      if (m == null) return;
+      if (m.status == Status.review) await decide(m, null);
+      return Native.instance.cancel(_id(m.id));
+    }
+    final id = '${act['txn']}', t = txn(id);
+    if (t == null) return Native.instance.cancel(_id(id));
+    final e = t.entry.edits;
+    switch (act['do']) {
+      case 'category' when categories.any((c) => c.id == act['to']):
+        await categorize(t, act['to'] as String);
+      case 'note' when text.trim().isNotEmpty:
+        await edit(
+          id,
+          Edits(category: e.category, note: text.trim(), excluded: e.excluded, own: e.own, party: e.party),
+        );
+    }
+    // Android waits for this after a note was written.
+    if (txn(id) case final t?) await tellTxn(t, quiet: true);
+  }
+
   Future<void> _tell(List<Msg> fresh, List<Event> news, Ledger before) async {
     final n = Native.instance;
+    // What is found late is told late, but not days after.
+    fresh = fresh.where((m) => now.difference(m.date) < const Duration(days: 1)).toList();
     final ids = {for (final m in fresh) m.id};
     if (settings.notifyTransactions) {
-      for (final t in ledger.txns.where((t) => ids.contains(t.id))) {
-        final (title, body) = describeTxn(t);
-        await n.notify(
-          id: _id(t.id),
-          channel: 'transactions',
-          title: title,
-          body: body,
-          payload: 'txn:${t.id}',
-          bank: t.account.bank.id,
-        );
+      // The newest last, so that it is on top.
+      for (final t in ledger.txns.where((t) => ids.contains(t.id)).toList().reversed) {
+        await tellTxn(t);
       }
     }
     if (settings.notifyFormats) {
@@ -541,6 +649,11 @@ class AppModel extends ChangeNotifier {
           title: tr('A message from {0} needs a look', [m.sender]),
           body: tr('It may be a transaction, but Lemad is not sure.'),
           payload: 'review',
+          when: m.date,
+          actions: [
+            NoteAction.open(tr('Have a look'), 'review'),
+            NoteAction(tr('It is nothing'), act: jsonEncode({'do': 'dismiss', 'msg': m.id})),
+          ],
         );
       }
     }
@@ -575,29 +688,59 @@ class AppModel extends ChangeNotifier {
     return out;
   }
 
-  /// The day in a title and a line.
-  (String, String) daySummary(DateTime day) {
-    final t = Totals();
+  /// The day in a title, a line, and what else there is to say about it.
+  (String, String, String) daySummary(DateTime day) {
     final all = ledger.txns.where((x) => dayOf(x.date) == dayOf(day)).toList();
+    final t = Totals(), before = Totals();
     all.forEach(t.add);
-    if (all.isEmpty) return (tr('A quiet day'), tr('Nothing came in and nothing went out.'));
-    final top = all
-        .where((x) => x.spent > 0 && x.counts)
-        .fold<Txn?>(null, (a, b) => a == null || b.spent > a.spent ? b : a);
-    return (
-      tr('Today: {0} out, {1} in', [money(t.spent), money(t.earned)]),
-      [
+    final yesterday = dayOf(DateTime(day.year, day.month, day.day - 1));
+    ledger.txns.where((x) => dayOf(x.date) == yesterday).forEach(before.add);
+    final line = [
+      if (all.isEmpty)
+        tr('Nothing came in and nothing went out.')
+      else
         tr('{0} transaction{1}', [all.length, all.length == 1 ? '' : 's']),
-        if (t.fees > 0) tr('{0} in fees', [money(t.fees)]),
-        if (top != null) tr('most to {0}, {1}', [top.title, money(top.spent)]),
-      ].join(' · '),
+      if (t.earned > 0) tr('{0} came in', [money(t.earned)]),
+      if (t.fees > 0) tr('{0} in fees', [money(t.fees)]),
+    ].join(' · ');
+    final by = <String, int>{};
+    for (final x in all) {
+      if (x.spent > 0) by.update(x.spentOn.label, (n) => n + x.spent, ifAbsent: () => x.spent);
+    }
+    final top = by.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final month = report(monthOf(day)).totals.spent;
+    return (
+      t.spent == 0 ? tr('Nothing spent today') : tr('Spent today: {0}', [money(t.spent)]),
+      line,
+      [
+        line,
+        for (final x in top.take(3)) '${x.key}: ${money(x.value)}',
+        if (top.length > 3) tr('{0} more: {1}', [top.length - 3, money(top.skip(3).fold(0, (s, x) => s + x.value))]),
+        if (before.spent > 0) tr('Yesterday: {0}', [money(before.spent)]),
+        tr('This month: {0}', [money(month)]),
+        if (settings.budget case final b? when b > month) tr('Left of your budget: {0}', [money(b - month)]),
+      ].join('\n'),
     );
   }
 
-  Future<void> tellDay() async {
-    if (!settings.notifyDaily) return;
-    final (title, body) = daySummary(now);
-    await Native.instance.notify(id: 2, channel: 'daily', title: title, body: body, payload: 'day');
+  /// Shows what was spent today. The alarm does it once a day, and with [again] so does a button.
+  Future<void> tellDay({bool again = false}) async {
+    if (!again) await Native.instance.dayTold();
+    if (!settings.notifyDaily && !again) return;
+    final (title, body, more) = daySummary(now);
+    await Native.instance.notify(
+      id: 2,
+      channel: 'daily',
+      title: title,
+      body: body,
+      more: more,
+      payload: 'day',
+      actions: [
+        NoteAction.open(tr('See the day'), 'day'),
+        // The only spending that no bank writes about.
+        NoteAction.open(tr('Add cash'), 'cash'),
+      ],
+    );
   }
 
   /// The alarm also looks for missed messages and updates, so it stays on without the summary.

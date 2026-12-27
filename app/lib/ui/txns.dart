@@ -93,6 +93,25 @@ class TxnTile extends StatelessWidget {
   }
 }
 
+/// Asks where [t] belongs, and whether everything with its name does too.
+Future<void> chooseCategory(BuildContext context, Txn t) async {
+  final m = context.still;
+  final c = await pickCategory(context, t.incoming ? Side.income : Side.expense, chosen: t.category.id);
+  if (c == null || !context.mounted) return;
+  final same = t.party == null
+      ? 0
+      : m.ledger.txns.where((o) => o.incoming == t.incoming && nameKey(o.party) == nameKey(t.party)).length;
+  var all = false;
+  if (same > 1) {
+    all = await context.sure(
+      tr('All of {0}?', [t.title]),
+      tr('Put all {0} transactions with this name in {1}, and those to come?', [same, c.label]),
+      tr('All of them'),
+    );
+  }
+  await m.categorize(t, c.id, always: all);
+}
+
 Future<void> openTxn(BuildContext context, String id) => context.sheet<void>(_TxnSheet(id));
 
 class _TxnSheet extends StatelessWidget {
@@ -235,28 +254,7 @@ class _TxnSheet extends StatelessWidget {
                     title: tr('Category'),
                     value: t.category.label,
                     icon: Icons.sell_rounded,
-                    onTap: () async {
-                      final c = await pickCategory(
-                        context,
-                        t.incoming ? Side.income : Side.expense,
-                        chosen: t.category.id,
-                      );
-                      if (c == null || !context.mounted) return;
-                      final same = t.party == null
-                          ? 0
-                          : m.ledger.txns
-                                .where((o) => o.incoming == t.incoming && nameKey(o.party) == nameKey(t.party))
-                                .length;
-                      var all = false;
-                      if (same > 1) {
-                        all = await context.sure(
-                          tr('All of {0}?', [t.title]),
-                          tr('Put all {0} transactions with this name in {1}, and those to come?', [same, c.label]),
-                          tr('All of them'),
-                        );
-                      }
-                      await m.categorize(t, c.id, always: all);
-                    },
+                    onTap: () => chooseCategory(context, t),
                   ),
                 Line(
                   title: tr('Note'),

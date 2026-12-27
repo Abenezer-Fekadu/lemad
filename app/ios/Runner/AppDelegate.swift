@@ -66,8 +66,8 @@ import UserNotifications
       if let a = call.arguments as? [String: Any], a["on"] as? Bool == true, let minute = a["minute"] as? Int {
         // iOS does not run the app at a set time, so this one cannot know the sums of the day.
         let content = UNMutableNotificationContent()
-        content.title = "Your day in money"
-        content.body = "See what came in and what went out today."
+        content.title = a["title"] as? String ?? "Lemad"
+        content.body = a["body"] as? String ?? ""
         content.userInfo = ["payload": "day"]
         let at = DateComponents(hour: minute / 60, minute: minute % 60)
         center.add(UNNotificationRequest(identifier: "daily", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: true)))

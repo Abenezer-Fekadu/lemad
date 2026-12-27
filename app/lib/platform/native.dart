@@ -21,6 +21,9 @@ class Native {
   void Function(String payload)? onOpened;
   void Function()? onArrived;
 
+  /// Android asks for something to be done, with a screen or without: see [AppModel.work].
+  Future<void> Function(String task)? onWork;
+
   Future<T?> _ask<T>(String method, [Object? arguments]) async {
     if (!_there) return null;
     try {
@@ -38,6 +41,8 @@ class Native {
           onOpened?.call(call.arguments as String);
         case 'arrived':
           onArrived?.call();
+        case 'work':
+          await onWork?.call(call.arguments as String);
       }
     });
     final p = await _ask<String>('ready');
@@ -56,6 +61,13 @@ class Native {
   /// Messages that arrived and that the app has not taken yet.
   Future<List<RawMessage>> drain() async => _messages(await _ask<List<Object?>>('drain'));
 
+  /// What was pressed in notifications while no one was there, and what was written in them.
+  Future<List<(String, String)>> drainActs() async => [
+    if (android)
+      for (final m in (await _ask<List<Object?>>('drainActs') ?? const []).cast<Map<Object?, Object?>>())
+        (m['act'] as String, m['text'] as String),
+  ];
+
   List<RawMessage> _messages(List<Object?>? l) => [
     for (final m in (l ?? const []).cast<Map<Object?, Object?>>())
       RawMessage(
@@ -72,6 +84,12 @@ class Native {
     required String body,
     String? payload,
     String? bank,
+
+    /// What it says when it is opened up.
+    String? more,
+    DateTime? when,
+    List<NoteAction> actions = const [],
+    bool quiet = false,
   }) => _ask<void>('notify', {
     'id': id,
     'channel': channel,
@@ -79,9 +97,37 @@ class Native {
     'body': body,
     'payload': payload,
     'bank': bank,
+    'more': more,
+    'when': when?.millisecondsSinceEpoch,
+    'actions': [for (final a in actions) a.toMap()],
+    'quiet': quiet,
   });
-  Future<void> schedule({required bool on, required int minute}) =>
-      _ask<void>('schedule', {'on': on, 'minute': minute});
+  Future<void> cancel(int id) async => android ? _ask<void>('cancel', id) : null;
+
+  /// Whether the time for the summary has come, and it was not shown today.
+  Future<bool> dayDue() async => android && (await _ask<bool>('dayDue') ?? false);
+  Future<void> dayTold() async => android ? _ask<void>('dayTold') : null;
+  Future<Health?> health() async {
+    if (!android) return null;
+    final m = await _ask<Map<Object?, Object?>>('health');
+    if (m == null) return null;
+    final caught = m['caught'] as int? ?? 0;
+    return Health(
+      free: m['free'] == true,
+      starts: m['starts'] == true,
+      caught: caught == 0 ? null : DateTime.fromMillisecondsSinceEpoch(caught),
+    );
+  }
+
+  Future<bool> batterySettings() async => await _ask<bool>('batterySettings') ?? false;
+  Future<bool> startSettings() async => await _ask<bool>('startSettings') ?? false;
+  Future<bool> notifySettings() async => android && (await _ask<bool>('notifySettings') ?? false);
+  Future<void> schedule({required bool on, required int minute}) => _ask<void>('schedule', {
+    'on': on,
+    'minute': minute,
+    'title': tr('Your day in money'),
+    'body': tr('See what came in and what went out today.'),
+  });
   Future<void> secure(bool on) async => android ? _ask<void>('secure', on) : null;
   Future<void> appSettings() => _ask<bool>('appSettings');
   Future<bool> open(String url) async => kIsWeb ? web.open(url) : await _ask<bool>('open', url) ?? false;
@@ -92,5 +138,30 @@ class Native {
   Future<void> askInstall() => _ask<bool>('askInstall');
   Future<void> install(String path) => _ask<bool>('install', path);
   Future<int> sdk() async => android ? await _ask<int>('sdk') ?? 0 : 0;
-  Future<void> done() => _ask<void>('done');
+}
+
+/// A button of a notification.
+class NoteAction {
+  /// Does [act] without opening the app. With a [hint], something can be written first.
+  const NoteAction(this.title, {required String this.act, this.hint}) : open = null;
+
+  /// Opens the app at a payload.
+  const NoteAction.open(this.title, String this.open) : act = null, hint = null;
+  final String title;
+  final String? act, open, hint;
+  Map<String, String?> toMap() => {'title': title, 'act': act, 'open': open, 'hint': hint};
+}
+
+/// What may keep Lemad from hearing of messages while it is closed.
+class Health {
+  const Health({required this.free, required this.starts, this.caught});
+
+  /// Android does not save battery on it.
+  final bool free;
+
+  /// The maker of the phone has a list of apps that may start by themselves, and it can be opened.
+  final bool starts;
+
+  /// When Android last handed over a message.
+  final DateTime? caught;
 }

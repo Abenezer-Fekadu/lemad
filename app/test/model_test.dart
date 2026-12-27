@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lemad/data/model.dart';
 import 'package:lemad/data/pin.dart';
@@ -266,12 +268,113 @@ void main() {
     expect(r.toJson(), s.toJson());
   });
 
-  test('the day in a line', () async {
+  test('what was spent in a day', () async {
     final m = await fresh();
     await m.ingest([cbe(credit), cbe(debit)]);
-    final (a, b) = m.daySummary(now);
-    expect(a, 'Today: ETB\u00a01,011.50 out, ETB\u00a05,000.00 in');
-    expect(b, contains('11.50 in fees'));
+    final (title, line, more) = m.daySummary(now);
+    expect(title, 'Spent today: ETB\u00a01,011.50');
+    expect(line, '2 transactions · ETB\u00a05,000.00 came in · ETB\u00a011.50 in fees');
+    expect(more.split('\n'), contains('Sent to people: ETB\u00a01,011.50'));
+    expect(m.daySummary(now.add(const Duration(days: 1))).$1, 'Nothing spent today');
+    expect(m.daySummary(now.add(const Duration(days: 1))).$3, contains('Yesterday: ETB\u00a01,011.50'));
+  });
+
+  group('notifications', () {
+    late List<MethodCall> calls;
+    late Map<String, Object?> answers;
+    setUp(() {
+      calls = [];
+      answers = {'canReadSms': true};
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('lemad/native'),
+        (c) async {
+          calls.add(c);
+          return answers[c.method];
+        },
+      );
+    });
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+    List<Map<Object?, Object?>> shown() => [
+      for (final c in calls)
+        if (c.method == 'notify' && (c.arguments as Map)['channel'] != 'extractors') (c.arguments as Map).cast(),
+    ];
+    Map<String, Object?> raw(String body, DateTime d) => {
+      'sender': 'CBE',
+      'body': body,
+      'date': d.millisecondsSinceEpoch,
+    };
+    Future<AppModel> ready() async {
+      final m = await fresh();
+      await m.save((s) => s.onboarded = true);
+      return m;
+    }
+
+    test('a message that arrives is told, with what can be done', () async {
+      final m = await ready();
+      answers['drain'] = [raw(debit, now)];
+      await m.work('messages');
+      final n = shown().single;
+      expect(n['title'], contains('Abel Tesfaye'));
+      expect(n['more'], contains('Spent today: ETB\u00a01,011.50'));
+      final actions = (n['actions']! as List).cast<Map<Object?, Object?>>();
+      expect([for (final a in actions) a['title']], ['Eating out', 'Transport', 'Add a note']);
+
+      // One of them is pressed, and then a note is written.
+      answers['drain'] = null;
+      answers['drainActs'] = [
+        {'act': actions[0]['act'], 'text': ''},
+        {'act': actions[2]['act'], 'text': 'Lunch'},
+      ];
+      calls.clear();
+      await m.work('messages');
+      final t = m.ledger.txns.single;
+      expect((t.category.id, t.note), ('food', 'Lunch'));
+      expect(shown(), hasLength(2));
+      expect(shown().last, allOf(containsPair('quiet', true), containsPair('id', n['id'])));
+      expect(shown().last['more'], contains('Note: Lunch'));
+    });
+
+    test('what Android held back is told when it is found, and once', () async {
+      final m = await ready();
+      await m.catchUp(everything: true);
+      answers['readInbox'] = [raw(debit, now.subtract(const Duration(hours: 1)))];
+      await m.work('look');
+      expect(shown(), hasLength(1));
+      await m.work('look');
+      expect(shown(), hasLength(1));
+      expect(m.settings.missed, 0);
+    });
+
+    test('what only the open app finds is counted, and not told', () async {
+      final m = await ready();
+      answers['readInbox'] = [raw(credit, now.subtract(const Duration(days: 3)))];
+      await m.catchUp();
+      expect(m.settings.missed, 0, reason: 'the first look');
+      answers['readInbox'] = [raw(debit, now.subtract(const Duration(hours: 1)))];
+      await m.catchUp();
+      expect((m.settings.missed, shown().length), (1, 0));
+    });
+
+    test('old messages are not told', () async {
+      final m = await ready();
+      answers['drain'] = [raw(debit, now.subtract(const Duration(days: 2)))];
+      await m.work('messages');
+      expect((m.ledger.txns.length, shown().length), (1, 0));
+    });
+
+    test('the day is told when it is due, and only then', () async {
+      final m = await ready();
+      await m.work('day');
+      expect(shown(), isEmpty);
+      answers['dayDue'] = true;
+      await m.work('day');
+      expect(shown().single, containsPair('channel', 'daily'));
+      expect(calls.map((c) => c.method), contains('dayTold'));
+      await m.save((s) => s.notifyDaily = false);
+      await m.work('day');
+      expect(shown(), hasLength(1));
+    });
   });
 
   test('PINs', () {

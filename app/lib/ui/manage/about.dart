@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:lemad_engine/lemad_engine.dart' show tr;
+import 'package:lemad_engine/lemad_engine.dart' show dayLabel, tr;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../platform/native.dart';
 import '../../platform/updates.dart';
 import '../lock.dart';
 import '../parts.dart';
+import '../txns.dart' show clockOf;
 
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key});
@@ -114,18 +116,30 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindingObserver {
   bool _allowed = true;
+  Health? _health;
+  late final int _missed = context.still.settings.missed;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _look();
+    // Seen, so home does not have to say it any more.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _missed > 0) unawaited(context.still.save((s) => s.missed = 0));
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => state == AppLifecycleState.resumed ? _look() : null;
   Future<void> _look() async {
     final v = await Native.instance.canNotify();
-    if (mounted) setState(() => _allowed = v);
+    final h = await Native.instance.health();
+    if (mounted) {
+      setState(() {
+        _allowed = v;
+        _health = h;
+      });
+    }
   }
 
   @override
@@ -149,7 +163,8 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
               text: tr('Tap to allow them.'),
               last: true,
               onTap: () async {
-                if (!await Native.instance.askNotify()) await Native.instance.appSettings();
+                if (await Native.instance.askNotify() && await Native.instance.canNotify()) return _look();
+                if (!await Native.instance.notifySettings()) await Native.instance.appSettings();
                 await _look();
               },
             ),
@@ -164,8 +179,8 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
             onChange: (v) => m.save((s) => s.notifyTransactions = v),
           ),
           Toggle(
-            title: tr('The day in one line'),
-            text: tr('What came in, what went out, and the fees'),
+            title: tr('Daily summary'),
+            text: tr('What you spent today, on what, and the fees'),
             on: s.notifyDaily,
             onChange: (v) async {
               await m.save((s) => s.notifyDaily = v);
@@ -218,6 +233,62 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
           },
           child: Text(tr('Send one to try')),
         ),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () => m.tellDay(again: true), child: Text(tr('Show the summary of today'))),
+        if (Native.android) ...[
+          Head(tr('If they do not come')),
+          if (_missed > 0) ...[
+            Text(
+              tr('{0} came while Lemad was closed, and your phone did not let it know. These settings help.', [
+                _missed,
+              ]),
+              style: context.text.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Lines([
+            if (!m.inboxAllowed)
+              Line(
+                icon: Icons.sms_rounded,
+                title: tr('Lemad may not read messages'),
+                text: tr('Allow SMS under Permissions.'),
+                onTap: Native.instance.appSettings,
+              ),
+            if (_health?.starts ?? false)
+              Line(
+                icon: Icons.play_circle_rounded,
+                title: tr('Let Lemad start by itself'),
+                text: tr('Your phone has a list of apps that may. Turn Lemad on there.'),
+                onTap: () async {
+                  if (!await Native.instance.startSettings()) await Native.instance.appSettings();
+                },
+              ),
+            Line(
+              icon: Icons.battery_charging_full_rounded,
+              title: tr('Battery'),
+              text: _health?.free ?? false
+                  ? tr('Not limited, as it should be')
+                  : tr('Android may stop Lemad to save battery. Open Battery, and choose Unrestricted.'),
+              onTap: Native.instance.appSettings,
+            ),
+            Line(
+              icon: Icons.schedule_rounded,
+              title: tr('Last message caught as it came'),
+              text: switch (_health?.caught) {
+                final d? => '${dayLabel(d, s.calendar)}, ${clockOf(d)}',
+                _ => tr('None yet'),
+              },
+              last: true,
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(
+            tr(
+              'Do not swipe Lemad away in the list of open apps: some phones stop an app for good then. Every 15 minutes Lemad also looks for messages that it was not told about.',
+            ),
+            style: context.text.bodySmall,
+          ),
+        ],
       ],
     );
   }

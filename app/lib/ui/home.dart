@@ -12,6 +12,7 @@ import 'check.dart';
 import 'fees.dart';
 import 'live.dart';
 import 'icons.dart';
+import 'manage/about.dart';
 import 'manage/appearance.dart';
 import 'manage/categories.dart';
 import 'manage/data.dart';
@@ -74,6 +75,22 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 10),
             if (m.settings.demo) const _DemoBar(),
             Enter(child: const _Hero()),
+            if (m.settings.missed > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Panel(
+                  padding: EdgeInsets.zero,
+                  child: Line(
+                    icon: Icons.notifications_off_rounded,
+                    title: tr('Your phone holds messages back'),
+                    text: tr('Lemad only saw {0} of them when you opened it. See how to be told at once.', [
+                      m.settings.missed,
+                    ]),
+                    last: true,
+                    onTap: () => context.go(const NotificationsPage()),
+                  ),
+                ),
+              ),
             if (review > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 12),

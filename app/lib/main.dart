@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:lemad_engine/lemad_engine.dart' show tr;
-
 import 'data/language.dart';
 import 'data/model.dart';
 import 'platform/native.dart';
@@ -34,37 +32,25 @@ Future<void> main() async {
   runApp(LemadApp(model: model, updates: Updates()));
 }
 
-/// Runs without a screen when a message arrives while the app is closed, and once a day.
+/// Runs without a screen, for messages that arrive while the app is closed, for the buttons of notifications, and once a
+/// day. Android says what there is to do, and stops it when that is done.
 @pragma('vm:entry-point')
-Future<void> background(List<String> arguments) async {
+Future<void> background() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  try {
-    final model = await AppModel.open();
-    if (!model.settings.onboarded) return;
-    await useLanguage(model.settings.language);
-    await model.takeArrived();
-    if (arguments.firstOrNull == 'daily') {
-      await model.catchUp();
-      final updates = Updates();
-      if (model.settings.autoExtractors) await updates.updatePack(model);
-      await model.tellDay();
-      if (model.settings.autoUpdate) {
-        await updates.check(quiet: true);
-        if (updates.state == UpdateState.available) {
-          await Native.instance.notify(
-            id: 4,
-            channel: 'updates',
-            title: tr('Lemad {0} is here', [updates.release!.version]),
-            body: tr('Tap to install it.'),
-            payload: 'update',
-          );
-        }
-      }
+  // Also if this fails, as Android would wait otherwise.
+  final model = AppModel.open().then<AppModel?>((m) async {
+    await useLanguage(m.settings.language);
+    return m;
+  });
+  Native.instance.onWork = (task) async {
+    try {
+      final m = await model;
+      if (m == null) return;
+      await (task == 'upkeep' ? Updates().upkeep(m) : m.work(task));
+    } on Object catch (e, s) {
+      debugPrint('$e\n$s');
     }
-  } on Object catch (e, s) {
-    debugPrint('$e\n$s');
-  } finally {
-    await Native.instance.done();
-  }
+  };
+  await Native.instance.start();
 }

@@ -27,6 +27,7 @@ class Settings {
     dailyMinute = (j['dailyMinute'] as num?)?.round() ?? dailyMinute;
     notifyBudgets = j['notifyBudgets'] as bool? ?? notifyBudgets;
     notifyFormats = j['notifyFormats'] as bool? ?? notifyFormats;
+    missed = (j['missed'] as num?)?.round() ?? missed;
     autoUpdate = j['autoUpdate'] as bool? ?? autoUpdate;
     autoExtractors = j['autoExtractors'] as bool? ?? autoExtractors;
     chart = j['chart'] as String? ?? chart;
@@ -68,6 +69,9 @@ class Settings {
 
   bool notifyTransactions = true, notifyDaily = true, notifyBudgets = true, notifyFormats = true;
   int dailyMinute = 21 * 60;
+
+  /// Messages that were only found when the app was opened, since the user last looked into why.
+  int missed = 0;
   bool autoUpdate = true, autoExtractors = true;
 
   /// The charts that were looked at last.
@@ -107,6 +111,7 @@ class Settings {
     'dailyMinute': dailyMinute,
     'notifyBudgets': notifyBudgets,
     'notifyFormats': notifyFormats,
+    'missed': missed,
     'autoUpdate': autoUpdate,
     'autoExtractors': autoExtractors,
     'chart': chart,

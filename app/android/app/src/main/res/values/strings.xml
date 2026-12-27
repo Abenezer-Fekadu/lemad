@@ -10,7 +10,6 @@
     <string name="extractors_about">When a bank changes its messages, or one needs a look</string>
     <string name="updates">Updates</string>
     <string name="updates_about">New versions of Lemad</string>
-    <string name="reading">Reading a new message</string>
     <string name="update_ready">A new version is ready</string>
     <string name="update_ready_about">Open Lemad to install it.</string>
     <string name="update_failed">The update was not installed</string>

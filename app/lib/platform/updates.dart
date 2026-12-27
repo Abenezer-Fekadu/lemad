@@ -156,6 +156,23 @@ class Updates extends ChangeNotifier {
     }
   }
 
+  /// What is done once a day when there is a connection. Nothing waits for it.
+  Future<void> upkeep(AppModel model) async {
+    final s = model.settings;
+    if (!s.onboarded || s.demo) return;
+    if (s.autoExtractors) await updatePack(model);
+    if (!s.autoUpdate) return;
+    await check(quiet: true);
+    if (state != UpdateState.available) return;
+    await Native.instance.notify(
+      id: 4,
+      channel: 'updates',
+      title: tr('Lemad {0} is here', [release!.version]),
+      body: tr('Tap to install it.'),
+      payload: 'update',
+    );
+  }
+
   /// Extractors are only text, so they are updated without a new version of the app.
   Future<bool?> updatePack(AppModel model) async {
     try {

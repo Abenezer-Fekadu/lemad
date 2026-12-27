@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-27",
+    "changes": [
+      "Every transaction pops up as it happens, with the fee, the balance and what you spent today",
+      "Notifications have buttons: put it in a category, or write a note, without opening Lemad",
+      "A daily summary at nine in the evening: what you spent, on what, and how it compares. Change the time under Notifications",
+      "If your phone holds messages back, Lemad finds them within minutes, says so, and shows which setting to change"
+    ]
+  },
+  {
     "version": "1.1.1",
     "date": "2026-12-27",
     "changes": [
