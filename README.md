@@ -10,7 +10,7 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 - **Knows 33 Ethiopian banks and wallets**, and learns the others by itself.
 - **Writes its own extractors.** When a bank changes its wording, Lemad notices that the old pattern no longer says everything, and writes a new version of it. You can look at each one, edit it, or make one by tapping words in a message.
 - **Checks itself.** Each amount and fee is held against the balance before and after it.
-- **All your accounts** together and apart. Transfers between them count as neither income nor spending.
+- **All your accounts** together and apart. Name them, see how each one stands month by month, and put numbers together that are the same account. Transfers between them count as neither income nor spending.
 - **Fees and VAT**: service fee, VAT and disaster levy, who took them, and how the last one came about.
 - **Calendar**: each day in and out, coloured by how much, and everything about a day when you touch it; and what comes every month, with the day it is next expected.
 - **Check a payment** by its reference, amount or receipt: did it go through, fail or come back?
@@ -98,14 +98,14 @@ flutter test
 
 ### Release
 
-Raise `version` in `app/pubspec.yaml` (both parts: `1.2.1+6`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
+Raise `version` in `app/pubspec.yaml` (both parts: `1.3.1+7`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
 
 The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 
 The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
 
 ```sh
-flutter build appbundle --release --dart-define=LEMAD_VERSION=1.2.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
+flutter build appbundle --release --dart-define=LEMAD_VERSION=1.3.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
 ```
 
 The texts, pictures and answers for the store are in `store`.

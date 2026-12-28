@@ -72,7 +72,7 @@ class Txn {
   bool get incoming => p.flow == Flow.incoming;
   String? get party => entry.edits.party ?? p.party;
   String? get note => entry.edits.note;
-  bool get excluded => entry.edits.excluded ?? false;
+  bool get excluded => entry.edits.excluded ?? account.foreign;
 
   /// Money that only moves between one's own accounts is no income and no spending. Its fees still are fees.
   bool get counts => !excluded && !own && p.kind != Kind.savings;
@@ -115,8 +115,16 @@ class Txn {
 }
 
 class Account {
-  Account(this.bank, this.number);
+  Account(this.bank, this.number, {String? id, this.parts = const [], this.foreign = false})
+    : id = id ?? '${bank.id}:${number ?? 'main'}';
   final Bank bank;
+  final String id;
+
+  /// The other numbers that turned out to be this account.
+  final List<AccountPart> parts;
+
+  /// Of someone else whose messages come to this phone: nothing of it counts.
+  final bool foreign;
 
   /// The last digits, or null for a wallet or an account whose number was never said.
   final String? number;
@@ -125,7 +133,7 @@ class Account {
   DateTime? updated;
   int gaps = 0;
 
-  String get id => '${bank.id}:${number ?? 'main'}';
+  bool called(String n) => n == number || parts.any((p) => p.number == n);
   String get label => number == null ? bank.label : '${bank.label} ·· $number';
 
   /// The balance after each day that it was told.
@@ -133,6 +141,23 @@ class Account {
     for (final t in txns)
       if (t.p.balance != null) (t.date, t.p.balance!),
   ];
+}
+
+class AccountPart {
+  const AccountPart(this.id, this.number, this.count, {required this.found});
+  final String id, number;
+  final int count;
+
+  /// Lemad noticed it by the balances. Otherwise the user said so.
+  final bool found;
+}
+
+/// What the user said about the accounts, by id: which is [into] which, which are to stay [apart], and which are
+/// [foreign].
+class AccountRules {
+  const AccountRules({this.into = const {}, this.apart = const {}, this.foreign = const {}});
+  final Map<String, String> into;
+  final Set<String> apart, foreign;
 }
 
 class Ledger {
@@ -150,7 +175,12 @@ class Ledger {
 
   static final empty = Ledger._(const [], const [], 0);
 
-  factory Ledger.build(Iterable<Entry> entries, {required Map<String, Bank> banks, required Categorizer categorizer}) {
+  factory Ledger.build(
+    Iterable<Entry> entries, {
+    required Map<String, Bank> banks,
+    required Categorizer categorizer,
+    AccountRules rules = const AccountRules(),
+  }) {
     final all = entries.where((e) => banks.containsKey(e.bank)).toList();
     // Dart's sort does not keep the order of equals.
     final order = {for (final (i, e) in all.indexed) e.id: i};
@@ -160,15 +190,23 @@ class Ledger {
     });
 
     final numbers = _numbers(all, banks);
+    final names = _join(all, numbers, banks, rules);
     final accounts = <String, Account>{};
     final refs = <String, Txn>{};
     final out = <Txn>[];
     var duplicates = 0;
     for (final e in all) {
       final bank = banks[e.bank]!;
-      final number = numbers(e);
-      final account = accounts.putIfAbsent('${bank.id}:${number ?? 'main'}', () => Account(bank, number));
       final p = e.parsed;
+      final number = numbers(e), raw = '${bank.id}:${number ?? 'main'}';
+      var account = accounts.putIfAbsent(names[raw]?.id ?? raw, () => names[raw] ?? Account(bank, number));
+      if (p.account == null && p.balance != null && account.balance != p.balance! - p.signed) {
+        // It does not say which account it is about, but its balance does.
+        final fits = accounts.values
+            .where((a) => a.bank == bank && (a.balance ?? 0) >= 100 && a.balance == p.balance! - p.signed)
+            .toList();
+        if (fits.length == 1) account = fits.single;
+      }
       final ref = p.ref == null ? null : '${bank.id}|${p.ref!.toUpperCase()}|${p.flow.name}|${p.total}';
       final last = account.txns.lastOrNull;
       final again =
@@ -247,24 +285,121 @@ class Ledger {
     };
   }
 
+  /// The accounts that go by more than one number, by the id of each number.
+  ///
+  /// Banks do not always show the same digits of an account. If the balance of one number goes on where the other
+  /// stopped, again and again, both are one account.
+  static Map<String, Account> _join(
+    List<Entry> all,
+    String? Function(Entry) numbers,
+    Map<String, Bank> banks,
+    AccountRules rules,
+  ) {
+    final by = <String, Map<String, List<(int, Entry)>>>{};
+    for (final (i, e) in all.indexed) {
+      if (accountKey(e.parsed.account) == null) continue;
+      if (numbers(e) case final n?) ((by[e.bank] ??= {})[n] ??= []).add((i, e));
+    }
+    final out = <String, Account>{};
+    by.forEach((bank, groups) {
+      final ids = {for (final n in groups.keys) '$bank:$n': n};
+      final parent = <String, String>{};
+      String top(String x) {
+        while (parent[x] != null) {
+          x = parent[x]!;
+        }
+        return x;
+      }
+
+      void unite(String a, String b) {
+        final x = top(a), y = top(b);
+        if (x != y) parent[x] = y;
+      }
+
+      for (final id in ids.keys) {
+        if (rules.into[id] case final to?) unite(id, to);
+      }
+      final free = ids.keys.where((x) => !rules.apart.contains(x) && !rules.foreign.contains(x)).toList();
+      if (free.length > 1 && free.length <= 16) {
+        for (final (i, a) in free.indexed) {
+          for (final b in free.skip(i + 1)) {
+            if (top(a) != top(b) && _goesOn(groups[ids[a]]!, groups[ids[b]]!)) unite(a, b);
+          }
+        }
+      }
+      final sets = <String, List<String>>{};
+      for (final id in ids.keys) {
+        (sets[top(id)] ??= []).add(id);
+      }
+      int count(String id) => groups[ids[id]]!.length;
+      for (final set in sets.values) {
+        // What the user joined others to gives the name, or else the number that is used most.
+        final own = set.where((x) => rules.into[x] == null || !set.contains(rules.into[x])).toList();
+        final main = (own.isEmpty ? set : own).reduce((a, b) => count(b) > count(a) ? b : a);
+        final account = Account(
+          banks[bank]!,
+          ids[main],
+          foreign: rules.foreign.contains(main),
+          parts: [
+            for (final x in set)
+              if (x != main) AccountPart(x, ids[x]!, count(x), found: rules.into[x] == null),
+          ],
+        );
+        for (final x in set) {
+          out[x] = account;
+        }
+      }
+    });
+    return out;
+  }
+
+  static bool _goesOn(List<(int, Entry)> a, List<(int, Entry)> b) {
+    final all = [for (final (i, e) in a) (i, 0, e.parsed), for (final (i, e) in b) (i, 1, e.parsed)]
+      ..sort((x, y) => x.$1.compareTo(y.$1));
+    var points = 0, fits = 0, against = 0;
+    final balance = <int?>[null, null];
+    int? last;
+    for (final (_, side, p) in all) {
+      final now = p.balance, other = balance[1 - side];
+      if (now != null && last == 1 - side && p.signed != 0) {
+        bool from(int? b) => b != null && b >= 100 && (b + p.signed - now).abs() <= 1;
+        // It went on as if nothing had happened in the other one.
+        if (from(balance[side]) && balance[side] != other) {
+          against++;
+        } else if (from(other)) {
+          // An empty account says nothing, and two can both hold a round sum, like the least that a bank asks for.
+          fits++;
+          points += other! % 100 == 0 ? 1 : 2;
+        }
+      }
+      // Without a balance, nothing is known until the next one.
+      balance[side] = now;
+      last = side;
+    }
+    return points >= 2 && fits > against * 2;
+  }
+
   static String? _two(String? name) {
     final w = nameKey(name).split(' ').where((x) => x.length > 1).toList();
     return w.length < 2 ? null : '${w[0]} ${w[1]}';
   }
 
   static void _pair(List<Txn> txns) {
-    final owners = {for (final t in txns) ?_two(t.p.owner)};
+    final owners = {
+      for (final t in txns)
+        if (!t.account.foreign) ?_two(t.p.owner),
+    };
     bool named(Txn t) => owners.contains(_two(t.p.party));
     bool hint(Txn a, Txn b) {
       final s = '${nameKey(a.p.party)} ${a.entry.body.toLowerCase()}';
       final n = a.p.partyAccount == null ? null : accountKey(a.p.partyAccount);
       return b.account.bank.aliases.any((x) => s.contains(x.toLowerCase())) ||
-          (n != null && n.length > 2 && n == b.account.number);
+          (n != null && n.length > 2 && b.account.called(n));
     }
 
     const plain = {Kind.transfer, Kind.deposit, Kind.payment, Kind.withdrawal};
     for (final (i, t) in txns.indexed) {
-      if (t.pair != null || t.incoming || !plain.contains(t.p.kind)) continue;
+      if (t.pair != null || t.incoming || t.account.foreign || !plain.contains(t.p.kind)) continue;
       Txn? best;
       var gap = const Duration(minutes: 31);
       for (final step in const [1, -1]) {
@@ -272,7 +407,8 @@ class Ledger {
           final o = txns[j];
           final d = o.date.difference(t.date).abs();
           if (d > const Duration(minutes: 30)) break;
-          if (!o.incoming || o.pair != null || o.account == t.account || !plain.contains(o.p.kind)) continue;
+          if (!o.incoming || o.pair != null || o.account.foreign || o.account == t.account || !plain.contains(o.p.kind))
+            continue;
           final more = t.p.amount - o.p.amount;
           if (more < 0 || (more > 0 && (t.p.charges > 0 || more > 1500 + t.p.amount ~/ 200))) continue;
           if (o.entry.edits.own == false || t.entry.edits.own == false) continue;
@@ -289,7 +425,7 @@ class Ledger {
       }
     }
     for (final t in txns) {
-      t.own = t.entry.edits.own ?? (t.pair != null || (named(t) && plain.contains(t.p.kind)));
+      t.own = t.entry.edits.own ?? (t.pair != null || (!t.account.foreign && named(t) && plain.contains(t.p.kind)));
     }
   }
 }

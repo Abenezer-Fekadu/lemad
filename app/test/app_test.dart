@@ -343,6 +343,57 @@ void main() {
     }
   });
 
+  testWidgets('accounts are named, joined and put away', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    String msg(String n, String balance) =>
+        'Dear Sara your Account 1*****$n has been credited with ETB 10.00. Your Current Balance is ETB $balance.';
+    await t.runAsync(
+      () => m.ingest([
+        for (final (n, b) in [('7001', '510.00'), ('7002', '90.00')])
+          RawMessage(sender: 'CBE', body: msg(n, b), date: m.now),
+      ]),
+    );
+    final total = m.total;
+    await show(t, m);
+    t
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => const AccountsPage()));
+    await t.pumpAndSettle();
+    Account of(String n) => m.ledger.accounts.firstWhere((a) => a.number == n);
+
+    await t.ensureVisible(find.byTooltip('Change CBE ·· 7001'));
+    await t.tap(find.byTooltip('Change CBE ·· 7001'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Name'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Salary');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Account number'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '1000123457001');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect((m.nameOf(of('7001')), m.metaOf(of('7001')).number), ('Salary', '1000123457001'));
+
+    await t.tap(find.text('The same as another one'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('CBE ·· 7002').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Put 2 together'));
+    await t.pumpAndSettle();
+    expect(of('7001').parts.single.number, '7002');
+    // The balance is the one that was told last.
+    expect(m.total, total - (of('7001').balance == 9000 ? 51000 : 9000));
+
+    await t.ensureVisible(find.text('It is not mine'));
+    await t.tap(find.text('It is not mine'));
+    await t.pumpAndSettle();
+    expect((m.total, m.awayAccounts.single.number), (total - 60000, '7001'));
+    expect(of('7001').txns.every((x) => x.excluded), isTrue);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('typing offers accounts and categories', (t) async {
     final m = await t.runAsync(demo) as AppModel;
     await show(t, m);

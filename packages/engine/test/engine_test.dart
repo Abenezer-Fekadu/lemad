@@ -37,6 +37,7 @@ Ledger ledgerOf(
   List<RawMessage> all, {
   List<NameRule> rules = const [],
   List<Category> categories = defaultCategories,
+  AccountRules accounts = const AccountRules(),
 }) => Ledger.build(
   [
     for (final (i, m) in all.indexed)
@@ -45,6 +46,7 @@ Ledger ledgerOf(
   ],
   banks: {for (final b in e.banks) b.id: b},
   categorizer: Categorizer(categories, rules),
+  rules: accounts,
 );
 
 void main() {
@@ -199,6 +201,74 @@ void main() {
       ]);
       expect(l.txns.first.verified, isFalse);
       expect(l.txns.first.gap, -5000);
+    });
+    // Balances that go on from one message to the next, each about the account that [of] says.
+    List<RawMessage> run(List<(String, int)> of, [Map<String, int> start = const {}, String Function(String)? same]) {
+      final balance = <String, int>{...start};
+      return [
+        for (final (i, (n, by)) in of.indexed)
+          msg(
+            'CBE',
+            'Dear Hana your Account ${n.isEmpty ? '' : '1*****$n '}has been ${by < 0 ? 'debited' : 'credited'} with ETB ${by.abs()}.00. Your Current Balance is ETB ${balance.update(same?.call(n) ?? n, (b) => b + by, ifAbsent: () => 3000 + by)}.35.',
+            now.add(Duration(hours: i)),
+          ),
+      ];
+    }
+
+    test('numbers whose balances go on from each other are one account', () {
+      final all = run(
+        [
+          ('1111', -100),
+          ('2222', -50),
+          ('3333', 700),
+          ('1111', -30),
+          ('3333', -20),
+          ('2222', 90),
+          ('9999', 55),
+          ('1111', -5),
+          ('9999', -10),
+          ('3333', -40),
+        ],
+        {'9999': 8000},
+        (n) => n == '9999' ? n : 'one',
+      );
+      final l = ledgerOf(fresh(), all);
+      expect({for (final a in l.accounts) a.txns.length: a.parts.length}, {8: 2, 2: 0});
+      expect(l.accounts.expand((a) => a.txns).every((t) => t.verified != false), isTrue);
+      // Unless the user wants them apart.
+      final apart = ledgerOf(fresh(), all, accounts: const AccountRules(apart: {'cbe:1111', 'cbe:2222', 'cbe:3333'}));
+      expect(apart.accounts, hasLength(4));
+    });
+    test('accounts with balances of their own stay apart', () {
+      final l = ledgerOf(
+        fresh(),
+        run(
+          [for (var i = 0; i < 30; i++) (i % 3 == 0 ? '1111' : '2222', i.isEven ? 100 : -70)],
+          {'1111': 500, '2222': 500},
+        ),
+      );
+      expect(l.accounts, hasLength(2));
+      expect(l.txns.where((t) => t.verified == false), isEmpty);
+    });
+    test('accounts are joined, and those of others left out, as the user says', () {
+      final all = run([('1111', -100), ('2222', -50), ('3333', -7)]);
+      final l = ledgerOf(
+        fresh(),
+        all,
+        accounts: const AccountRules(into: {'cbe:1111': 'cbe:2222'}, foreign: {'cbe:3333'}),
+      );
+      expect({for (final a in l.accounts) a.id: a.txns.length}, {'cbe:2222': 2, 'cbe:3333': 1});
+      expect(l.accounts.firstWhere((a) => a.id == 'cbe:2222').parts.single.found, isFalse);
+      expect(l.txns.fold(0, (s, t) => s + t.spent), 15000);
+    });
+    test('a message without a number goes to the account that its balance fits', () {
+      final all = run(
+        [('1111', -100), ('1111', -1), ('2222', -50), ('', -7)],
+        {'2222': 900},
+        (n) => n.isEmpty ? '2222' : n,
+      );
+      final l = ledgerOf(fresh(), all);
+      expect({for (final a in l.accounts) a.number: a.txns.length}, {'1111': 2, '2222': 2});
     });
     test('names keep the category they were given', () {
       final all = [

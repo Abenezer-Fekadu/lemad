@@ -1,7 +1,7 @@
 name: lemad
 description: Reads bank messages and shows where the money goes. On the phone, and nowhere else.
 publish_to: none
-version: 1.2.0+5
+version: 1.3.0+6
 
 environment:
   sdk: ^3.8.0

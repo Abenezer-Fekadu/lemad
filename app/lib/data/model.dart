@@ -70,18 +70,66 @@ class Msg {
 }
 
 class AccountMeta {
-  const AccountMeta({this.name, this.color, this.counted = true});
-  final String? name;
+  const AccountMeta({
+    this.name,
+    this.number,
+    this.color,
+    this.counted = true,
+    this.state,
+    this.into,
+    this.apart = false,
+  });
+
+  /// [number] is the whole of it, as the user wrote it: messages only show the end.
+  final String? name, number;
   final int? color;
 
   /// Whether its balance is part of the total.
   final bool counted;
 
-  Doc toJson() => {if (name != null) 'name': name, if (color != null) 'color': color, 'counted': counted};
+  /// 'closed' if it is only of the past, 'foreign' if it is of someone else.
+  final String? state;
+
+  /// The account that this number is as well, and whether Lemad may find that out by itself.
+  final String? into;
+  final bool apart;
+
+  AccountMeta copyWith({
+    Object? name = _keep,
+    Object? number = _keep,
+    Object? color = _keep,
+    bool? counted,
+    Object? state = _keep,
+    Object? into = _keep,
+    bool? apart,
+  }) => AccountMeta(
+    name: name == _keep ? this.name : name as String?,
+    number: number == _keep ? this.number : number as String?,
+    color: color == _keep ? this.color : color as int?,
+    counted: counted ?? this.counted,
+    state: state == _keep ? this.state : state as String?,
+    into: into == _keep ? this.into : into as String?,
+    apart: apart ?? this.apart,
+  );
+  static const _keep = Object();
+
+  Doc toJson() => {
+    if (name != null) 'name': name,
+    if (number != null) 'number': number,
+    if (color != null) 'color': color,
+    'counted': counted,
+    if (state != null) 'state': state,
+    if (into != null) 'into': into,
+    if (apart) 'apart': true,
+  };
   factory AccountMeta.fromJson(Doc j) => AccountMeta(
     name: j['name'] as String?,
+    number: j['number'] as String?,
     color: (j['color'] as num?)?.round(),
     counted: j['counted'] as bool? ?? true,
+    state: j['state'] as String?,
+    into: j['into'] as String?,
+    apart: j['apart'] as bool? ?? false,
   );
 }
 
@@ -261,6 +309,17 @@ class AppModel extends ChangeNotifier {
           if (b.enabled) b.id: b,
       },
       categorizer: Categorizer(categories, rules),
+      rules: AccountRules(
+        into: {for (final MapEntry(:key, :value) in accounts.entries) key: ?value.into},
+        apart: {
+          for (final MapEntry(:key, :value) in accounts.entries)
+            if (value.apart) key,
+        },
+        foreign: {
+          for (final MapEntry(:key, :value) in accounts.entries)
+            if (value.state == 'foreign') key,
+        },
+      ),
     );
     _reports.clear();
     notifyListeners();
@@ -274,10 +333,31 @@ class AppModel extends ChangeNotifier {
   Month monthOf(DateTime d) => Month.of(d, settings.calendar);
   Month get firstMonth => ledger.txns.isEmpty ? thisMonth : monthOf(ledger.txns.last.date);
 
-  List<Account> get openAccounts => ledger.accounts.where((a) => a.balance != null || a.txns.isNotEmpty).toList();
-  bool counted(Account a) => accounts[a.id]?.counted ?? true;
-  String nameOf(Account a) => accounts[a.id]?.name ?? a.label;
-  int colorOf(Account a) => accounts[a.id]?.color ?? a.bank.color;
+  List<Account> _accountsThat(bool Function(AccountMeta) f) =>
+      ledger.accounts.where((a) => (a.balance != null || a.txns.isNotEmpty) && f(metaOf(a))).toList();
+  List<Account> get openAccounts => _accountsThat((x) => x.state == null);
+
+  /// Closed, or of someone else.
+  List<Account> get awayAccounts => _accountsThat((x) => x.state != null);
+
+  /// What the user said about it, maybe while it still went by another of its numbers.
+  AccountMeta metaOf(Account a) =>
+      accounts[a.id] ??
+      [for (final p in a.parts) ?accounts[p.id]].where((x) => x.into == null).firstOrNull ??
+      const AccountMeta();
+  bool counted(Account a) => metaOf(a).counted;
+  String nameOf(Account a) {
+    final x = metaOf(a);
+    return x.name ?? (x.number == null ? a.label : '${a.bank.label} ·· ${accountKey(x.number) ?? x.number}');
+  }
+
+  /// The end of its number, "·· 4821".
+  String? numberOf(Account a) {
+    final n = accountKey(metaOf(a).number) ?? a.number;
+    return n == null ? null : '·· $n';
+  }
+
+  int colorOf(Account a) => metaOf(a).color ?? a.bank.color;
   int get total => openAccounts.where(counted).fold(0, (s, a) => s + (a.balance ?? 0));
   List<Msg> get toReview =>
       messages.values.where((m) => m.status == Status.review && !m.decided).toList()
@@ -634,7 +714,7 @@ class AppModel extends ChangeNotifier {
     final ids = {for (final m in fresh) m.id};
     if (settings.notifyTransactions) {
       // The newest last, so that it is on top.
-      for (final t in ledger.txns.where((t) => ids.contains(t.id)).toList().reversed) {
+      for (final t in ledger.txns.where((t) => ids.contains(t.id) && !t.account.foreign).toList().reversed) {
         await tellTxn(t);
       }
     }
@@ -809,11 +889,28 @@ class AppModel extends ChangeNotifier {
     _rebuild();
   }
 
-  Future<void> putAccount(String id, AccountMeta m) async {
-    accounts = {...accounts, id: m};
-    await _store.put(C.accounts, {id: m.toJson()});
-    notifyListeners();
+  Future<void> putAccount(Account a, AccountMeta m) => _putAccounts({a.id: m});
+
+  Future<void> _putAccounts(Map<String, AccountMeta> all) async {
+    accounts = {...accounts, ...all};
+    await _store.put(C.accounts, all.map((k, v) => MapEntry(k, v.toJson())));
+    _rebuild();
   }
+
+  /// Makes [others] and [main] one account. It keeps the name of [main].
+  Future<void> joinAccounts(Account main, Iterable<Account> others) => _putAccounts({
+    main.id: metaOf(main).copyWith(into: null, apart: false),
+    for (final o in others)
+      if (o.id != main.id) ...{
+        o.id: (accounts[o.id] ?? const AccountMeta()).copyWith(into: main.id, apart: false, state: null),
+        for (final p in o.parts)
+          p.id: (accounts[p.id] ?? const AccountMeta()).copyWith(into: main.id, apart: false, state: null),
+      },
+  });
+
+  /// Makes one of the numbers of an account an account again, and leaves it one.
+  Future<void> partAccount(AccountPart p) =>
+      _putAccounts({p.id: (accounts[p.id] ?? const AccountMeta()).copyWith(into: null, apart: true)});
 
   Future<void> putBank(Bank b) => _inTurn(() async {
     engine.putBank(b);

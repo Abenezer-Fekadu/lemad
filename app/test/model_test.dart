@@ -39,6 +39,27 @@ void main() {
     expect((t.p.amount, t.fees, t.verified), (100000, 1150, true));
   });
 
+  test('accounts stay as the user made them', () async {
+    final store = MemoryStore();
+    final a = await fresh(store);
+    await a.ingest([
+      cbe(credit.replaceAll('7,250.00', '7,250.40')),
+      cbe(debit.replaceAll('4821', '7001').replaceAll('6,238.50', '6,238.90')),
+    ]);
+    Account of(AppModel m, String n) => m.ledger.accounts.firstWhere((x) => x.number == n);
+    // The balances go on from each other.
+    expect(a.openAccounts.single.parts.single.found, isTrue);
+    await a.partAccount(a.openAccounts.single.parts.single);
+    expect(a.openAccounts, hasLength(2));
+    final shop = of(a, '7001');
+    await a.putAccount(shop, a.metaOf(shop).copyWith(name: 'Shop', number: '1000999997001', state: 'closed'));
+    final b = await fresh(store);
+    expect((b.openAccounts.single.number, b.total), ('4821', 725040));
+    expect(b.nameOf(b.awayAccounts.single), 'Shop');
+    await b.joinAccounts(of(b, '4821'), [of(b, '7001')]);
+    expect((b.openAccounts.single.number, b.awayAccounts.length, b.total), ('4821', 0, 623890));
+  });
+
   test('keeps nothing that people write', () async {
     final m = await fresh();
     await m.ingest([

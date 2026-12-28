@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-28",
+    "changes": [
+      "One account that a bank writes with different numbers is one account again. Lemad notices by the balances, and you can put accounts together yourself",
+      "Give each account a name and its full number, with the pencil under Accounts",
+      "A page for each account: how it stands, and every transaction, month by month",
+      "Put away an account that is closed, or one that is not yours"
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-27",
     "changes": [

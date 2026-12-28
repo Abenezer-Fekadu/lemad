@@ -276,7 +276,7 @@ class _TxnSheet extends StatelessWidget {
                   icon: Icons.visibility_off_rounded,
                   on: t.excluded,
                   last: true,
-                  onChange: (v) => set(excluded: v ? true : null),
+                  onChange: (v) => set(excluded: v == t.account.foreign ? null : v),
                 ),
               ],
             ),
