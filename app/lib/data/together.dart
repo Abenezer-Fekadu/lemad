@@ -75,8 +75,10 @@ class Person {
   }) {
     final days = <DateTime, Map<String, int>>{};
     for (final t in txns) {
-      if (t.spent <= 0 || daysBetween(t.date, now) > 100 || !shares(t.spentOn)) continue;
-      (days[t.date.day0] ??= {}).update(t.spentOn.name, (v) => v + t.spent, ifAbsent: () => t.spent);
+      if (t.spent <= 0 || daysBetween(t.date, now) > 100) continue;
+      for (final (c, n) in t.places) {
+        if (shares(c)) (days[t.date.day0] ??= {}).update(c.name, (v) => v + n, ifAbsent: () => n);
+      }
     }
     return Person(id, name, now, days);
   }

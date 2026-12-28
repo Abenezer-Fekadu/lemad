@@ -48,6 +48,17 @@
                 <action android:name="android.intent.action.TIME_SET"/>
             </intent-filter>
         </receiver>
+        <!-- The widget. Only Android itself can update it. -->
+        <receiver android:name=".Glance" android:exported="false" android:label="@string/spent_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/glance"/>
+        </receiver>
+        <!-- For reports that are shared. Another app sees the one file that it was given. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files"/>
+        </provider>
         <receiver android:name=".ActReceiver" android:exported="false"/>
         <receiver android:name=".UpdateReceiver" android:exported="false"/>
         <!-- The download service is another app. What it says is checked against what was asked for. -->

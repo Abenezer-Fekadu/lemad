@@ -6,6 +6,7 @@ import '../data/model.dart';
 import 'manage/messages.dart';
 import 'manage/categories.dart';
 import 'check.dart';
+import 'split.dart';
 import '../platform/native.dart';
 import 'parts.dart';
 import 'theme.dart';
@@ -62,6 +63,7 @@ class TxnTile extends StatelessWidget {
                       [
                         showDay ? dayName(m, t.date) : clockOf(t.date),
                         m.nameOf(t.account),
+                        if (t.places.length > 1) tr('{0} categories', [t.places.length]),
                         if (t.own) tr('own transfer') else if (t.excluded) tr('not counted'),
                       ].join(' · '),
                       maxLines: 1,
@@ -127,14 +129,14 @@ class _TxnSheet extends StatelessWidget {
     final msg = m.messages[id]!;
     void set({Object? note = _same, Object? excluded = _same, Object? own = _same, Object? party = _same}) => m.edit(
       id,
-      Edits(
-        category: e.category,
-        note: note == _same ? e.note : note as String?,
-        excluded: excluded == _same ? e.excluded : excluded as bool?,
-        own: own == _same ? e.own : own as bool?,
-        party: party == _same ? e.party : party as String?,
+      e.copyWith(
+        note: note == _same ? e.note : note,
+        excluded: excluded == _same ? e.excluded : excluded,
+        own: own == _same ? e.own : own,
+        party: party == _same ? e.party : party,
       ),
     );
+    final odd = m.settings.notifyUnusual ? unusual(t, m.ledger.txns) : null;
 
     final service = t.p.fee + t.hiddenFee;
     final rows = <(String, String)>[
@@ -185,6 +187,33 @@ class _TxnSheet extends StatelessWidget {
           cents: true,
           style: context.text.displaySmall!.copyWith(color: t.incoming ? h.good : h.ink),
         ),
+        if (odd != null)
+          Container(
+            margin: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            decoration: BoxDecoration(color: h.tint(h.palette[3]), borderRadius: BorderRadius.circular(18)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline_rounded, size: 21, color: h.ink),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(odd.text(t, (n) => m.money(n, cents: false)), style: context.text.bodyMedium)),
+                  ],
+                ),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (odd.other case final o?)
+                      TextButton(onPressed: () => openTxn(context, o.id), child: Text(tr('See the other one'))),
+                    TextButton(onPressed: () => m.edit(id, e.copyWith(fine: true)), child: Text(tr('It is right'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 12),
         for (final (a, b) in rows)
           Padding(
@@ -255,6 +284,17 @@ class _TxnSheet extends StatelessWidget {
                     value: t.category.label,
                     icon: Icons.sell_rounded,
                     onTap: () => chooseCategory(context, t),
+                  ),
+                if (!t.incoming && t.counts)
+                  Line(
+                    title: tr('Split'),
+                    text: t.places.length < 2
+                        ? null
+                        : [
+                            for (final (c, n) in t.places) '${c.label} ${m.money(n, unit: false, cents: false)}',
+                          ].join(', '),
+                    icon: Icons.call_split_rounded,
+                    onTap: () => splitTxn(context, t),
                   ),
                 Line(
                   title: tr('Note'),

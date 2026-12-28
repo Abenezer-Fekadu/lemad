@@ -14,4 +14,8 @@
     <string name="update_ready_about">Feʼuuf Lemad banaa.</string>
     <string name="update_failed">Haaromsi hin feʼamne</string>
     <string name="no_reason">Android sababa hin kennine.</string>
+    <string name="spent_today">Harʼa kan bahe</string>
+    <string name="glance_about">Kan harʼa baastan, fi kan baajata keessan irraa hafe</string>
+    <string name="glance_line">Muddee keessa ETB 9,300 hafa</string>
+    <string name="open_first">Jalqabuuf Lemad banaa.</string>
 </resources>

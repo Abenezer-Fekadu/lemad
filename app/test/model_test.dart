@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lemad/data/model.dart';
 import 'package:lemad/data/pin.dart';
+import 'package:lemad/data/plan.dart';
+import 'package:lemad/data/report.dart';
+import 'package:lemad/data/sealed.dart';
 import 'package:lemad/data/settings.dart';
 import 'package:lemad/data/store_memory.dart';
 import 'package:lemad/data/together.dart';
@@ -128,6 +131,72 @@ void main() {
     final b = await fresh();
     await b.restore(file);
     expect((b.total, b.settings.budget, b.settings.locked), (a.total, 100000, false));
+  });
+
+  test('a sealed backup opens with its password only', () async {
+    final a = await fresh();
+    await a.ingest([cbe(credit), cbe(debit)]);
+    final key = await Sealer.make('open sesame', rounds: 50);
+    final file = await key.seal(await a.backup());
+    expect(Sealer.sealed(file), isTrue);
+    expect(Sealer.sealed(utf8.encode(await a.backup())), isFalse);
+    expect(latin1.decode(file), isNot(contains('4821')));
+    expect(file, isNot(await key.seal(await a.backup())), reason: 'a nonce is never used twice');
+    final b = await fresh();
+    await b.restore(await Sealer.open(file, 'open sesame'));
+    expect(b.total, a.total);
+
+    final wrong = throwsA(isA<FormatException>());
+    await expectLater(Sealer.open(file, 'open sesam'), wrong);
+    for (final at in [20, file.length ~/ 2, file.length - 1]) {
+      final bad = Uint8List.fromList(file)..[at] ^= 1;
+      await expectLater(Sealer.open(bad, 'open sesame'), wrong, reason: '$at');
+    }
+    await expectLater(Sealer.open(Uint8List.sublistView(file, 0, 60), 'open sesame'), wrong);
+  });
+
+  test('a split stays when something else is changed', () async {
+    final m = await fresh();
+    await m.ingest([cbe(debit)]);
+    final id = m.ledger.txns.single.id;
+    Txn t() => m.txn(id)!;
+    await m.edit(id, t().entry.edits.copyWith(split: [const Share('food', 40000)]));
+    await m.edit(id, t().entry.edits.copyWith(note: 'Market'));
+    await m.categorize(t(), 'transport');
+    expect({for (final (c, n) in t().places) c.id: n}, {'transport': 61150, 'food': 40000});
+    expect(m.csv(), contains(' + '));
+    final b = await fresh();
+    await b.restore(await m.backup());
+    expect((b.txn(id)!.places.length, b.txn(id)!.note), (2, 'Market'));
+  });
+
+  test('a goal counts what was put aside, or follows an account', () async {
+    final m = await fresh();
+    await m.ingest([cbe(credit)]);
+    Goal goal(String id, {DateTime? by, String? account, List<(DateTime, int)> moves = const []}) =>
+        Goal(id: id, name: id, target: 1000000, start: now, by: by, account: account, moves: moves);
+    await m.putGoal(goal('a', by: DateTime(2027, 3, 26), moves: [(now, 200000), (now, -50000)]));
+    await m.putGoal(goal('b', account: m.ledger.accounts.single.id));
+    await m.putGoal(goal('c', by: DateTime(2026, 12, 1)));
+    final by = {for (final p in m.goals) p.goal.id: p};
+    expect((by['a']!.saved, by['a']!.months, by['a']!.monthly), (150000, 3, 283400));
+    expect((by['b']!.saved, by['b']!.monthly), (725000, null));
+    expect((by['c']!.months, by['c']!.monthly), (0, null));
+    final b = await fresh();
+    await b.restore(await m.backup());
+    expect([for (final p in b.goals) (p.goal.id, p.saved)], [for (final p in m.goals) (p.goal.id, p.saved)]);
+  });
+
+  test('a report is made for a month with and without anything in it', () async {
+    final m = AppModel(MemoryStore(), clock: () => now);
+    await m.load();
+    await m.startDemo();
+    const inks = Inks(accent: 0xff0f5c45, spent: 0xfff07030, palette: [0xff2a78d6, 0xff1baa7a]);
+    for (final month in [m.thisMonth, m.thisMonth.plus(-40)]) {
+      for (final every in [false, true]) {
+        expect(ascii.decode((await monthReport(m, month, inks, every: every)).sublist(0, 5)), '%PDF-');
+      }
+    }
   });
 
   test('a damaged backup changes nothing', () async {
@@ -457,6 +526,96 @@ void main() {
       answers['readInbox'] = [raw(debit, now.subtract(const Duration(hours: 1)))];
       await m.catchUp();
       expect((m.settings.missed, shown().length), (1, 0));
+    });
+
+    test('a payment that stands out is told even when the others are not', () async {
+      final m = await ready();
+      await m.save((s) => s.notifyTransactions = false);
+      answers['drain'] = [raw(debit, now)];
+      await m.work('messages');
+      expect(shown(), isEmpty);
+      final again = debit.replaceFirst('12:00:00', '12:04:00').replaceFirst('6,238.50', '5,227.00');
+      answers['drain'] = [raw(again, now.add(const Duration(minutes: 4)))];
+      await m.work('messages');
+      expect(shown().single['body'], contains('Did you pay twice?'));
+      expect(m.odd, hasLength(1));
+      final (t, _) = m.odd.single;
+      await m.edit(t.id, t.entry.edits.copyWith(fine: true));
+      expect(m.odd, isEmpty);
+    });
+
+    test('a bill is told once, two days before', () async {
+      final m = await ready();
+      Bill bill(String id, int day) =>
+          Bill(id: id, name: id, amount: 90000, first: DateTime(2026, 12, day), category: 'home');
+      await m.putBill(bill('Rent', 28));
+      await m.putBill(bill('Water', 30));
+      answers['dayDue'] = true;
+      await m.save((s) => s.notifyDaily = false);
+      await m.work('day');
+      expect(shown().single, containsPair('title', 'Rent is due in 2 days'));
+      await m.work('day');
+      expect(shown(), hasLength(1));
+      await m.payBill(m.dues.firstWhere((d) => d.name == 'Rent'));
+      expect(m.dues.firstWhere((d) => d.name == 'Rent').next, DateTime(2027, 1, 28));
+    });
+
+    test('the widget shows no amounts when there is a PIN, unless it may', () async {
+      final m = await ready();
+      await m.ingest([cbe(debit)]);
+      await m.save((s) => s.budget = 100000);
+      expect((m.widget['amount'], m.widget['share'], m.widget['over']), ('ETB\u00a01,012', 100, true));
+      await m.save(
+        (s) => s
+          ..salt = newSalt()
+          ..pin = 'x',
+      );
+      expect('${m.widget}', isNot(matches(RegExp(r'\d,\d'))));
+      await m.save((s) => s.widgetAmounts = true);
+      expect(m.widget['amount'], 'ETB\u00a01,012');
+      calls.clear();
+      await m.showWidget();
+      await m.showWidget();
+      expect(calls.where((c) => c.method == 'widget'), hasLength(1));
+    });
+
+    test('backups go to the folder when it is time, and a problem is told once', () async {
+      var at = now;
+      final m = AppModel(MemoryStore(), clock: () => at);
+      await m.load();
+      await m.save((s) => s.onboarded = true);
+      await m.ingest([cbe(credit)]);
+      int kept() => calls.where((c) => c.method == 'keep').length;
+      final key = await Sealer.make('open sesame', rounds: 50);
+      const to = Vault(folder: 'content://x', name: 'Backups');
+
+      answers['keep'] = false;
+      expect(await m.openVault(to, key), isFalse);
+      expect(m.vault, isNull);
+
+      answers['keep'] = true;
+      expect(await m.openVault(to, key), isTrue);
+      final file = (calls.last.arguments as Map)['bytes'] as Uint8List;
+      final text = await Sealer.open(file, 'open sesame');
+      expect(text, isNot(contains('content://x')), reason: 'the folder and its key stay on this phone');
+      calls.clear();
+      await m.backUp();
+      expect(kept(), 0);
+      at = at.add(const Duration(days: 1));
+      await m.backUp();
+      expect((kept(), m.vault!.last), (1, at));
+
+      answers['keep'] = false;
+      at = at.add(const Duration(days: 1));
+      await m.backUp();
+      await m.backUp();
+      expect((m.vault!.problem, shown().length), (true, 1));
+
+      // Bringing one back does not stop the backups.
+      await m.restore(text);
+      expect((m.vault!.name, m.total), ('Backups', 725000));
+      await m.closeVault();
+      expect(m.vault, isNull);
     });
 
     test('old messages are not told', () async {

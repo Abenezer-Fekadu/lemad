@@ -14,4 +14,8 @@
     <string name="update_ready_about">ለመጫን ልማድን ይክፈቱ።</string>
     <string name="update_failed">ዝማኔው አልተጫነም</string>
     <string name="no_reason">አንድሮይድ ምክንያት አልሰጠም።</string>
+    <string name="spent_today">ዛሬ የወጣ</string>
+    <string name="glance_about">ዛሬ ያወጡትና ከበጀትዎ የቀረው</string>
+    <string name="glance_line">በታኅሣሥ ETB 9,300 ይቀራል</string>
+    <string name="open_first">ለመጀመር ልማድን ይክፈቱ።</string>
 </resources>

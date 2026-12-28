@@ -1,7 +1,7 @@
 name: lemad
 description: Reads bank messages and shows where the money goes. On the phone, and nowhere else.
 publish_to: none
-version: 1.4.0+7
+version: 1.5.0+8
 
 environment:
   sdk: ^3.8.0
@@ -23,6 +23,9 @@ dependencies:
   local_auth: ^3.0.0
   sqflite: ^2.4.0
   web: ^1.1.0
+  pdf: ^3.14.0
+  cryptography: ^2.9.0
+  archive: ^4.8.3
 
 dev_dependencies:
   flutter_test:

@@ -66,7 +66,7 @@ class Filter {
       for (final t in all)
         if ((account == null || t.account.id == account) &&
             (flow == null || t.p.flow == flow) &&
-            (category == null || t.category.id == category || (t.spentOn.id == category && t.spent > 0)) &&
+            (category == null || t.category.id == category || t.within(category!) > 0) &&
             (month == null || month!.has(t.date)) &&
             (day == null || dayOf(t.date) == day) &&
             (!feesOnly || t.fees > 0) &&
@@ -127,7 +127,8 @@ class _ActivityPageState extends State<ActivityPage> {
         rows.add((d, Totals()));
         day = d;
       }
-      (rows.lastWhere((r) => r is (DateTime, Totals)) as (DateTime, Totals)).$2.add(t);
+      final sum = (rows.lastWhere((r) => r is (DateTime, Totals)) as (DateTime, Totals)).$2;
+      _f.category == null ? sum.add(t) : sum.addWithin(t, _f.category!);
       rows.add(t);
     }
     _rows = rows;
@@ -195,7 +196,13 @@ class _ActivityPageState extends State<ActivityPage> {
     if (_f.account == null) return const [];
     final by = <String, int>{};
     for (final t in Filter(account: _f.account, flow: _f.flow, month: _f.month, day: _f.day).of(m.ledger.txns)) {
-      by.update(t.category.id, (v) => v + t.p.amount, ifAbsent: () => t.p.amount);
+      if (t.places.length < 2) {
+        by.update(t.category.id, (v) => v + t.p.amount, ifAbsent: () => t.p.amount);
+      } else {
+        for (final (c, n) in t.places) {
+          by.update(c.id, (v) => v + n, ifAbsent: () => n);
+        }
+      }
     }
     if (by.length < 2) return const [];
     final ids = by.keys.toList()..sort((a, b) => by[b]!.compareTo(by[a]!));
@@ -216,7 +223,9 @@ class _ActivityPageState extends State<ActivityPage> {
     _read(m);
     final offers = _offers(m);
     final sums = Totals();
-    _found.forEach(sums.add);
+    for (final t in _found) {
+      _f.category == null ? sums.add(t) : sums.addWithin(t, _f.category!);
+    }
     final account = _f.account == null ? null : m.ledger.accounts.where((a) => a.id == _f.account).firstOrNull;
     return Wide(
       child: CustomScrollView(

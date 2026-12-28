@@ -27,6 +27,9 @@ class Settings {
     dailyMinute = (j['dailyMinute'] as num?)?.round() ?? dailyMinute;
     notifyBudgets = j['notifyBudgets'] as bool? ?? notifyBudgets;
     notifyFormats = j['notifyFormats'] as bool? ?? notifyFormats;
+    notifyBills = j['notifyBills'] as bool? ?? notifyBills;
+    notifyUnusual = j['notifyUnusual'] as bool? ?? notifyUnusual;
+    widgetAmounts = j['widgetAmounts'] as bool? ?? widgetAmounts;
     missed = (j['missed'] as num?)?.round() ?? missed;
     autoUpdate = j['autoUpdate'] as bool? ?? autoUpdate;
     autoExtractors = j['autoExtractors'] as bool? ?? autoExtractors;
@@ -43,13 +46,17 @@ class Settings {
     final cards = (j['cards'] as List?)?.cast<String>();
     if (cards != null) {
       this.cards = cards.where(allCards.contains).toList();
-      // Cards that came with a later version are shown at the end.
+      // Cards that came with a later version are shown after the one that they follow, or at the end.
       final known = (j['knownCards'] as List?)?.cast<String>() ?? allCards;
-      this.cards.addAll(allCards.where((c) => !known.contains(c)));
+      for (final (i, c) in allCards.indexed) {
+        if (known.contains(c)) continue;
+        final at = i == 0 ? -1 : this.cards.indexOf(allCards[i - 1]);
+        at < 0 ? this.cards.add(c) : this.cards.insert(at + 1, c);
+      }
     }
   }
 
-  static const allCards = ['quick', 'flow', 'accounts', 'notes', 'budget', 'categories', 'recent'];
+  static const allCards = ['quick', 'flow', 'accounts', 'notes', 'budget', 'bills', 'goals', 'categories', 'recent'];
 
   bool onboarded = false, demo = false;
 
@@ -68,7 +75,11 @@ class Settings {
   int lockAfter = 30;
 
   bool notifyTransactions = true, notifyDaily = true, notifyBudgets = true, notifyFormats = true;
+  bool notifyBills = true, notifyUnusual = true;
   int dailyMinute = 21 * 60;
+
+  /// With a PIN, whether the widget still shows amounts.
+  bool widgetAmounts = false;
 
   /// Messages that were only found when the app was opened, since the user last looked into why.
   int missed = 0;
@@ -111,6 +122,9 @@ class Settings {
     'dailyMinute': dailyMinute,
     'notifyBudgets': notifyBudgets,
     'notifyFormats': notifyFormats,
+    'notifyBills': notifyBills,
+    'notifyUnusual': notifyUnusual,
+    'widgetAmounts': widgetAmounts,
     'missed': missed,
     'autoUpdate': autoUpdate,
     'autoExtractors': autoExtractors,

@@ -85,11 +85,19 @@ class _SecurityPageState extends State<SecurityPage> {
                 text: tr('And from the overview of open apps'),
                 icon: Icons.screenshot_rounded,
                 on: s.secure,
-                last: true,
                 onChange: (v) async {
                   await m.save((s) => s.secure = v);
                   await Native.instance.secure(v);
                 },
+              ),
+            if (Native.android)
+              Toggle(
+                title: tr('Amounts on the widget'),
+                text: tr('Anyone can see them without the PIN'),
+                icon: Icons.widgets_rounded,
+                on: s.widgetAmounts,
+                last: true,
+                onChange: (v) => m.save((s) => s.widgetAmounts = v),
               ),
           ],
         ]),
@@ -204,6 +212,18 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
             text: tr('At 80% and when one is used up'),
             on: s.notifyBudgets,
             onChange: (v) => m.save((s) => s.notifyBudgets = v),
+          ),
+          Toggle(
+            title: tr('Bills'),
+            text: tr('Two days before one is due'),
+            on: s.notifyBills,
+            onChange: (v) => m.save((s) => s.notifyBills = v),
+          ),
+          Toggle(
+            title: tr('Unusual payments'),
+            text: tr('Much larger than usual, paid twice, or with a new fee'),
+            on: s.notifyUnusual,
+            onChange: (v) => m.save((s) => s.notifyUnusual = v),
           ),
           Toggle(
             title: tr('New kinds of messages'),

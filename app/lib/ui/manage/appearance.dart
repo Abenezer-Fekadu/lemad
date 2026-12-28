@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../../data/settings.dart';
+import '../../platform/native.dart';
 import '../bar.dart';
 import '../onboarding.dart' show LanguagePick;
 import '../parts.dart';
@@ -205,12 +206,48 @@ class AppearancePage extends StatelessWidget {
   }
 }
 
+/// Puts the widget on the home screen of the phone, where the phone can be asked to.
+class _Widget extends StatefulWidget {
+  const _Widget();
+  @override
+  State<_Widget> createState() => _WidgetState();
+}
+
+class _WidgetState extends State<_Widget> {
+  bool _can = false;
+  @override
+  void initState() {
+    super.initState();
+    Native.instance.canPin().then((v) => mounted && v ? setState(() => _can = true) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => !_can
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Panel(
+            padding: EdgeInsets.zero,
+            color: context.hues.tint(context.hues.accent),
+            child: Line(
+              icon: Icons.widgets_rounded,
+              title: tr('A widget for your phone'),
+              text: tr('What you spent today and what is left, without opening Lemad'),
+              last: true,
+              onTap: Native.instance.pin,
+            ),
+          ),
+        );
+}
+
 const _cards = {
   'quick': ('Shortcuts', Icons.apps_rounded),
   'flow': ('In and out', Icons.bar_chart_rounded),
   'accounts': ('Accounts', Icons.account_balance_wallet_rounded),
   'notes': ('What the month looks like', Icons.notes_rounded),
   'budget': ('Budget', Icons.track_changes_rounded),
+  'bills': ('Bills soon', Icons.event_repeat_rounded),
+  'goals': ('Goals', Icons.savings_rounded),
   'categories': ('Where it went', Icons.sell_rounded),
   'recent': ('Latest transactions', Icons.receipt_long_rounded),
 };
@@ -234,6 +271,10 @@ class HomeLayoutPage extends StatelessWidget {
                   style: context.text.bodyMedium!.copyWith(color: context.hues.soft),
                 ),
               ),
+            ),
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
+              sliver: SliverToBoxAdapter(child: _Widget()),
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

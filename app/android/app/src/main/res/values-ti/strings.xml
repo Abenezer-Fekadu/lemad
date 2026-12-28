@@ -14,4 +14,8 @@
     <string name="update_ready_about">ንምጽዓን ንልማድ ክፈቱ።</string>
     <string name="update_failed">እቲ ምሕዳስ ኣይተጻዕነን</string>
     <string name="no_reason">ኣንድሮይድ ምኽንያት ኣይሃበን።</string>
+    <string name="spent_today">ሎሚ ዝወጸ</string>
+    <string name="glance_about">ሎሚ ዘውጻእኩምዎን ካብ ባጀትኩም ዝተረፈን</string>
+    <string name="glance_line">ኣብ ታሕሳስ ETB 9,300 ተሪፉ</string>
+    <string name="open_first">ንምጅማር ንልማድ ክፈቱ።</string>
 </resources>

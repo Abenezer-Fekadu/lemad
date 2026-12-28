@@ -7,6 +7,8 @@ import 'package:lemad_engine/lemad_engine.dart';
 
 import '../platform/native.dart';
 import 'pin.dart';
+import 'plan.dart';
+import 'sealed.dart';
 import 'settings.dart';
 import 'together.dart';
 import 'store.dart';
@@ -224,6 +226,17 @@ class AppModel extends ChangeNotifier {
         // One that cannot be read is left out.
       }
     }
+    plan = Plan(meta['plan']);
+    vault = null;
+    _sealer = null;
+    if (meta['vault'] case final Doc v) {
+      try {
+        _sealer = Sealer.fromJson((v['key'] as Map).cast());
+        vault = Vault.fromJson(v);
+      } on Object {
+        // It has to be set up again.
+      }
+    }
     _wrong = (meta['lock']?['wrong'] as num? ?? 0).round();
     lockedUntil = DateTime.fromMillisecondsSinceEpoch((meta['lock']?['until'] as num? ?? 0).round());
     _pack = (jsonDecode(await rootBundle.loadString('assets/pack.json')) as Map).cast();
@@ -326,6 +339,8 @@ class AppModel extends ChangeNotifier {
       ),
     );
     _reports.clear();
+    _dues = null;
+    _odd = null;
     notifyListeners();
   }
 
@@ -535,9 +550,11 @@ class AppModel extends ChangeNotifier {
     if (!settings.onboarded || settings.demo) return;
     await takeActs();
     await takeArrived();
-    if (task == 'messages') return;
+    if (task == 'messages') return showWidget();
     await catchUp(live: true);
     if (task == 'day' && await Native.instance.dayDue()) await tellDay();
+    await backUp();
+    await showWidget();
   }
 
   /// Looks through the inbox for what was missed, or through all of it the first time.
@@ -623,13 +640,15 @@ class AppModel extends ChangeNotifier {
     final (title, body) = describeTxn(t);
     final today = Totals();
     ledger.txns.where((x) => dayOf(x.date) == dayOf(t.date)).forEach(today.add);
+    final odd = settings.notifyUnusual ? unusual(t, ledger.txns)?.text(t, (n) => money(n, cents: false)) : null;
     String act(String what, [Doc more = const {}]) => jsonEncode({'do': what, 'txn': t.id, ...more});
     return Native.instance.notify(
       id: _id(t.id),
       channel: 'transactions',
       title: title,
-      body: body,
+      body: odd ?? body,
       more: [
+        ?odd,
         t.own ? tr('Between your accounts') : t.category.label,
         nameOf(t.account),
         if (t.fees > 0 && t.p.kind != Kind.fee) tr('Fee {0}', [money(t.fees)]),
@@ -704,10 +723,7 @@ class AppModel extends ChangeNotifier {
       case 'category' when categories.any((c) => c.id == act['to']):
         await categorize(t, act['to'] as String);
       case 'note' when text.trim().isNotEmpty:
-        await edit(
-          id,
-          Edits(category: e.category, note: text.trim(), excluded: e.excluded, own: e.own, party: e.party),
-        );
+        await edit(id, e.copyWith(note: text.trim()));
     }
     // Android waits for this after a note was written.
     if (txn(id) case final t?) await tellTxn(t, quiet: true);
@@ -718,11 +734,9 @@ class AppModel extends ChangeNotifier {
     // What is found late is told late, but not days after.
     fresh = fresh.where((m) => now.difference(m.date) < const Duration(days: 1)).toList();
     final ids = {for (final m in fresh) m.id};
-    if (settings.notifyTransactions) {
-      // The newest last, so that it is on top.
-      for (final t in ledger.txns.where((t) => ids.contains(t.id) && !t.account.foreign).toList().reversed) {
-        await tellTxn(t);
-      }
+    // The newest last, so that it is on top.
+    for (final t in ledger.txns.where((t) => ids.contains(t.id) && !t.account.foreign).toList().reversed) {
+      if (settings.notifyTransactions || settings.notifyUnusual && unusual(t, ledger.txns) != null) await tellTxn(t);
     }
     if (settings.notifyFormats) {
       for (final e in news) {
@@ -791,7 +805,10 @@ class AppModel extends ChangeNotifier {
     ].join(' · ');
     final by = <String, int>{};
     for (final x in all) {
-      if (x.spent > 0) by.update(x.spentOn.label, (n) => n + x.spent, ifAbsent: () => x.spent);
+      if (x.incoming) continue;
+      for (final (c, a) in x.places) {
+        by.update(c.label, (n) => n + a, ifAbsent: () => a);
+      }
     }
     final top = by.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final month = report(monthOf(day)).totals.spent;
@@ -811,7 +828,10 @@ class AppModel extends ChangeNotifier {
 
   /// Shows what was spent today. The alarm does it once a day, and with [again] so does a button.
   Future<void> tellDay({bool again = false}) async {
-    if (!again) await Native.instance.dayTold();
+    if (!again) {
+      await Native.instance.dayTold();
+      await tellBills();
+    }
     if (!settings.notifyDaily && !again) return;
     final (title, body, more) = daySummary(now);
     await Native.instance.notify(
@@ -829,6 +849,39 @@ class AppModel extends ChangeNotifier {
     );
   }
 
+  /// What the widget on the home screen of the phone says, in words that are ready to be shown.
+  Map<String, Object?> get widget {
+    final hide = settings.hideAmounts || settings.locked && !settings.widgetAmounts;
+    String sum(int n) => hide ? '${settings.currency}\u00a0••••' : money(n, cents: false);
+    final today = Totals(), month = report(thisMonth).totals.spent;
+    ledger.txns.takeWhile((t) => !t.date.isBefore(dayOf(now))).forEach(today.add);
+    final budget = settings.budget;
+    return {
+      'day': _date(now),
+      'title': tr('Spent today'),
+      'amount': sum(today.spent),
+      // For the next day, until Lemad has looked at it.
+      'zero': sum(0),
+      'line': budget == null
+          ? tr('This month: {0}', [sum(month)])
+          : month > budget
+          ? tr('{0} over your budget', [sum(month - budget)])
+          : tr('{0} left in {1}', [sum(budget - month), thisMonth.name]),
+      'share': budget == null || budget == 0 ? -1 : (month * 100 ~/ budget).clamp(0, 100),
+      'over': budget != null && month > budget,
+      'add': tr('Add cash'),
+    };
+  }
+
+  String? _shown;
+  Future<void> showWidget() async {
+    if (!Native.android || settings.demo || !settings.onboarded) return;
+    final w = widget, s = jsonEncode(w);
+    if (s == _shown) return;
+    _shown = s;
+    await Native.instance.widget(w);
+  }
+
   /// The alarm also looks for missed messages and updates, so it stays on without the summary.
   Future<void> applySchedule() => Native.instance.schedule(
     on: settings.onboarded && (settings.notifyDaily || Native.android),
@@ -841,8 +894,154 @@ class AppModel extends ChangeNotifier {
     final cal = settings.calendar;
     change(settings);
     if (cal != settings.calendar) _reports.clear();
+    _odd = null;
     notifyListeners();
     await _store.put(C.meta, {'settings': settings.toJson()});
+  }
+
+  // ---- planning
+
+  Plan plan = Plan();
+  Future<void> _savePlan() async {
+    _dues = null;
+    notifyListeners();
+    await _store.put(C.meta, {'plan': plan.toJson()});
+  }
+
+  (DateTime, List<Due>)? _dues;
+
+  /// What is to be paid, the next first.
+  List<Due> get dues {
+    final today = dayOf(now);
+    if (_dues case (final d, final l) when d == today) return l;
+    final l = bills(
+      ledger.txns,
+      own: [...plan.bills.values],
+      hidden: {...plan.hidden.keys},
+      now: now,
+      category: category,
+    );
+    _dues = (today, l);
+    return l;
+  }
+
+  Future<void> putBill(Bill b) {
+    plan.bills[b.id] = b;
+    return _savePlan();
+  }
+
+  Future<void> removeBill(Bill b) {
+    plan.bills.remove(b.id);
+    return _savePlan();
+  }
+
+  /// For what a bank does not write about, like cash.
+  Future<void> payBill(Due d) => putBill(
+    Bill(
+      id: d.own!.id,
+      name: d.own!.name,
+      amount: d.own!.amount,
+      first: d.own!.first,
+      every: d.own!.every,
+      category: d.own!.category,
+      done: d.step + 1,
+      paid: now,
+    ),
+  );
+
+  /// Comes back each month, but is no bill. With false it is one again.
+  Future<void> hideBill(String key, String name, {bool hide = true}) {
+    hide ? plan.hidden[key] = name : plan.hidden.remove(key);
+    return _savePlan();
+  }
+
+  /// Bills are told two days before, once for each time that they are due.
+  static const billDays = 2;
+  Future<void> tellBills() async {
+    if (!settings.notifyBills || settings.demo) return;
+    final soon = [
+      for (final d in dues)
+        if (d.days(now) case final n when n >= 0 && n <= billDays)
+          if (plan.told[d.key] != _date(d.next)) d,
+    ];
+    if (soon.isEmpty) return;
+    for (final d in soon) {
+      plan.told[d.key] = _date(d.next);
+    }
+    await _savePlan();
+    String line(Due d) => '${d.name}: ${money(d.amount, cents: false)}, ${untilDay(d.next)}';
+    await Native.instance.notify(
+      id: 4,
+      channel: 'budgets',
+      title: soon.length == 1
+          ? tr('{0} is due {1}', [soon.single.name, untilDay(soon.single.next)])
+          : tr('{0} bills are due soon', [soon.length]),
+      body: soon.length == 1 ? money(soon.single.amount, cents: false) : soon.map((d) => d.name).join(', '),
+      more: soon.length == 1 ? null : soon.map(line).join('\n'),
+      payload: 'bills',
+    );
+  }
+
+  static String _date(DateTime d) => d.toIso8601String().substring(0, 10);
+
+  /// "today", "in 3 days", or "2 days late".
+  String untilDay(DateTime d) {
+    final n = daysBetween(now, d);
+    if (n == 0) return tr('today');
+    if (n == 1) return tr('tomorrow');
+    return n > 0 ? tr('in {0} days', [n]) : tr('{0} day{1} late', [-n, n == -1 ? '' : 's']);
+  }
+
+  Future<void> putGoal(Goal g) {
+    plan.goals[g.id] = g;
+    return _savePlan();
+  }
+
+  Future<void> removeGoal(Goal g) {
+    plan.goals.remove(g.id);
+    return _savePlan();
+  }
+
+  /// The goals and how far they are, those with the nearest day first.
+  List<Progress> get goals {
+    final by = {
+      for (final a in ledger.accounts) a.id: a,
+      for (final a in ledger.accounts)
+        for (final p in a.parts) p.id: a,
+    };
+    return [
+      for (final g in plan.goals.values) Progress(g, g.account == null ? g.put : by[g.account]?.balance ?? 0, now),
+    ]..sort((a, b) {
+      if (a.done != b.done) return a.done ? 1 : -1;
+      final x = a.goal.by, y = b.goal.by;
+      return x == null || y == null ? (x == null ? 1 : 0) - (y == null ? 1 : 0) : x.compareTo(y);
+    });
+  }
+
+  /// What was left over in a month lately, or null if there is not enough to go by.
+  int? get kept {
+    final all = [
+      for (var i = 1; i <= 3; i++)
+        if (thisMonth.plus(-i).index > firstMonth.index) report(thisMonth.plus(-i)).totals.net,
+    ];
+    return all.length < 2 ? null : all.reduce((a, b) => a + b) ~/ all.length;
+  }
+
+  // ---- what stands out
+
+  (DateTime, List<(Txn, Unusual)>)? _odd;
+
+  /// Payments of the last three days that are worth a second look.
+  List<(Txn, Unusual)> get odd {
+    final today = dayOf(now);
+    if (_odd case (final d, final l) when d == today) return l;
+    final l = [
+      if (settings.notifyUnusual)
+        for (final t in ledger.txns.takeWhile((t) => daysBetween(t.date, now) <= 3))
+          if (unusual(t, ledger.txns) case final u?) (t, u),
+    ];
+    _odd = (today, l);
+    return l;
   }
 
   Future<void> _put(Msg m) async {
@@ -860,9 +1059,9 @@ class AppModel extends ChangeNotifier {
     final e = t.entry.edits;
     if (always && t.party != null) {
       await putRule(NameRule(t.party!, category));
-      await edit(t.id, Edits(note: e.note, excluded: e.excluded, own: e.own, party: e.party));
+      await edit(t.id, e.copyWith(category: null));
     } else {
-      await edit(t.id, Edits(category: category, note: e.note, excluded: e.excluded, own: e.own, party: e.party));
+      await edit(t.id, e.copyWith(category: category));
     }
   }
 
@@ -1199,10 +1398,11 @@ class AppModel extends ChangeNotifier {
     for (final c in C.every)
       c: {
         for (final e in (await _store.all(c)).entries)
-          // The PIN belongs to this device.
-          e.key: c == C.meta && e.key == 'settings'
-              ? ({...e.value}..removeWhere((k, _) => const {'pin', 'salt', 'biometric'}.contains(k)))
-              : e.value,
+          // The PIN, the folder and its key belong to this device.
+          if (c != C.meta || e.key != 'vault')
+            e.key: c == C.meta && e.key == 'settings'
+                ? ({...e.value}..removeWhere((k, _) => const {'pin', 'salt', 'biometric'}.contains(k)))
+                : e.value,
       },
   });
 
@@ -1237,11 +1437,79 @@ class AppModel extends ChangeNotifier {
       ..biometric = pin.biometric
       ..onboarded = true;
     data[C.meta]!['settings'] = s.toJson();
+    data[C.meta]!.remove('vault');
+    if (vault != null && _sealer != null) data[C.meta]!['vault'] = {...vault!.toJson(), 'key': _sealer!.toJson()};
     for (final c in C.every) {
       await _store.clear(c);
       await _store.put(c, data[c]!);
     }
     await load();
+  });
+
+  /// The folder that backups go to by themselves, and the key that they are written with.
+  Vault? vault;
+  Sealer? _sealer;
+
+  Future<void> _saveVault(Vault? v) async {
+    vault = v;
+    notifyListeners();
+    v == null
+        ? await _store.delete(C.meta, ['vault'])
+        : await _store.put(C.meta, {
+            'vault': {...v.toJson(), 'key': _sealer!.toJson()},
+          });
+  }
+
+  /// Begins to write backups into a folder. False if the first one did not work, and then nothing has changed.
+  Future<bool> openVault(Vault v, Sealer key) async {
+    final old = (vault, _sealer);
+    vault = v;
+    _sealer = key;
+    if (await _writeVault()) return true;
+    vault = old.$1;
+    _sealer = old.$2;
+    return false;
+  }
+
+  Future<void> closeVault() async {
+    _sealer = null;
+    await _saveVault(null);
+  }
+
+  Future<void> changeVault({required int days}) => _saveVault(vault!.copyWith(days: days));
+
+  Future<bool> _writeVault() async {
+    final at = now;
+    String two(int n) => '$n'.padLeft(2, '0');
+    final name = 'lemad-${_date(at)}-${two(at.hour)}${two(at.minute)}${two(at.second)}.lemad';
+    var ok = false;
+    try {
+      ok = await Native.instance.keep(vault!.folder, name, await _sealer!.seal(await backup()));
+    } on Object catch (e) {
+      debugPrint('$e');
+    }
+    if (ok) await _saveVault(vault!.copyWith(last: at, problem: false));
+    return ok;
+  }
+
+  /// Writes a backup if it is time for one, or at once.
+  Future<bool> backUp({bool force = false}) => _inTurn(() async {
+    final v = vault;
+    if (v == null || settings.demo) return false;
+    if (!force && v.last != null && daysBetween(v.last!, now) < v.days && !v.problem) return false;
+    if (await _writeVault()) return true;
+    // Said once, and not every day.
+    if (!v.problem && !force) {
+      await Native.instance.notify(
+        id: 5,
+        channel: 'updates',
+        title: tr('The backup did not work'),
+        body: tr('Lemad could not write to the folder {0}. Choose it again.', [v.name]),
+        payload: 'vault',
+      );
+    }
+    await _saveVault(v.copyWith(problem: true));
+    return false;
   });
 
   String csv() {
@@ -1262,7 +1530,7 @@ class AppModel extends ChangeNotifier {
           t.incoming ? 'in' : 'out',
           t.p.kind.name,
           t.title,
-          t.category.label, //
+          t.places.length < 2 ? t.category.label : [for (final (c, n) in t.places) '${c.label} ${m(n)}'].join(' + '),
           m(t.p.amount),
           m(t.p.fee + t.hiddenFee),
           m(t.p.vat),
@@ -1302,6 +1570,29 @@ class AppModel extends ChangeNotifier {
             ? c.copyWith(budget: 250000)
             : c,
     ];
+    plan
+      ..goals['demo-1'] = Goal(
+        id: 'demo-1',
+        name: tr('New laptop'),
+        icon: 'tools',
+        color: 1,
+        target: 9500000,
+        start: DateTime(now.year, now.month - 4, 2),
+        by: DateTime(now.year, now.month + 4, 1),
+        moves: [
+          for (final (i, n) in const [1200000, 900000, 1500000, 1000000].indexed)
+            (DateTime(now.year, now.month - 4 + i, 2), n),
+        ],
+      )
+      ..goals['demo-2'] = Goal(
+        id: 'demo-2',
+        name: tr('For emergencies'),
+        icon: 'saving',
+        color: 2,
+        target: 5000000,
+        start: DateTime(now.year, now.month - 6, 2),
+        moves: [(DateTime(now.year, now.month - 6, 2), 1500000), (DateTime(now.year, now.month - 1, 2), 1600000)],
+      );
     await ingest(sampleMessages(now), source: 'demo');
   }
 

@@ -8,6 +8,7 @@ import 'home.dart';
 import 'icons.dart';
 import 'live.dart';
 import 'parts.dart';
+import 'report.dart';
 import 'theme.dart';
 
 class InsightsPage extends StatefulWidget {
@@ -368,6 +369,17 @@ class _InsightsPageState extends State<InsightsPage> {
                 onOpen: (i) => setState(() => _month = all[i].month),
               );
             }(),
+          ),
+          const SizedBox(height: 16),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: Line(
+              icon: Icons.picture_as_pdf_rounded,
+              title: tr('{0} as a PDF', [month.name]),
+              text: tr('A report to keep or to share'),
+              last: true,
+              onTap: () => openReport(context, month),
+            ),
           ),
         ],
       ),

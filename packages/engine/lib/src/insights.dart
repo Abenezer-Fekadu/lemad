@@ -12,6 +12,14 @@ class Totals {
     fees += t.fees;
     count++;
   }
+
+  /// Only what of it is in the category [id].
+  void addWithin(Txn t, String id) {
+    final n = t.within(id);
+    t.incoming ? earned += n : spent += n;
+    fees += t.fees;
+    count++;
+  }
 }
 
 class Slice<T> {
@@ -48,12 +56,12 @@ class MonthReport {
   List<Slice<Category>> categories(Side side) {
     final out = <String, Slice<Category>>{};
     for (final t in txns) {
-      final a = _of(t, side);
-      if (a == 0) continue;
-      final c = side == Side.expense ? t.spentOn : t.category;
-      final s = out.putIfAbsent(c.id, () => Slice(c));
-      s.amount += a;
-      s.count++;
+      if (_of(t, side) == 0) continue;
+      for (final (c, a) in t.places) {
+        final s = out.putIfAbsent(c.id, () => Slice(c));
+        s.amount += a;
+        s.count++;
+      }
     }
     return out.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
   }

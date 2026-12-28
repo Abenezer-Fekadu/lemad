@@ -6,10 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../../data/model.dart';
+import '../../data/sealed.dart';
 import '../../platform/native.dart';
 import '../onboarding.dart';
 import '../parts.dart';
+import '../report.dart';
 import 'phone.dart';
+import 'vault.dart';
 
 String _found(List<Msg> l) {
   final n = l.where((x) => x.status == Status.transaction).length;
@@ -22,7 +25,16 @@ Future<void> importFile(BuildContext context) async {
   try {
     final f = await FilePicker.pickFile();
     if (f == null) return;
-    final text = utf8.decode(await f.readAsBytes(), allowMalformed: true);
+    final bytes = await f.readAsBytes();
+    var text = '';
+    if (Sealer.sealed(bytes)) {
+      if (!context.mounted) return;
+      final open = await openSealed(context, bytes);
+      if (open == null) return;
+      text = open;
+    } else {
+      text = utf8.decode(bytes, allowMalformed: true);
+    }
     if (text.trimLeft().startsWith('{"lemad"')) {
       if (!context.mounted ||
           !await context.sure(
@@ -115,15 +127,6 @@ class _PasteState extends State<_Paste> {
   );
 }
 
-Future<void> _save(BuildContext context, String name, String text, String mime) async {
-  try {
-    final to = await FilePicker.saveFile(fileName: name, bytes: Uint8List.fromList(utf8.encode(text)), mimeType: mime);
-    if (to != null && context.mounted) context.say(tr('Saved as {0}.', [name]));
-  } on Object {
-    if (context.mounted) context.say(tr('The file could not be saved.'));
-  }
-}
-
 class DataPage extends StatelessWidget {
   const DataPage({super.key});
   @override
@@ -194,12 +197,24 @@ class DataPage extends StatelessWidget {
           Line(
             icon: Icons.save_rounded,
             title: tr('Back up'),
-            text: tr('All of it in one file. It is not encrypted, so keep it somewhere safe.'),
+            text: tr('All of it in one file, with a password if you like'),
             go: false,
-            onTap: () async {
-              final s = await m.backup();
-              if (context.mounted) await _save(context, 'lemad-${day()}.json', s, 'application/json');
-            },
+            onTap: () => backUpNow(context),
+          ),
+          if (Native.android)
+            Line(
+              icon: Icons.sync_rounded,
+              title: tr('Automatic backup'),
+              text: m.vault == null ? tr('To a folder that you choose') : m.vault!.name,
+              value: m.vault == null ? tr('Off') : (m.vault!.problem ? tr('Problem') : tr('On')),
+              onTap: () => context.go(const VaultPage()),
+            ),
+          Line(
+            icon: Icons.picture_as_pdf_rounded,
+            title: tr('Report of a month'),
+            text: tr('A PDF to keep or to share'),
+            go: false,
+            onTap: () => openReport(context, m.thisMonth),
           ),
           Line(
             icon: Icons.table_chart_rounded,
@@ -207,7 +222,7 @@ class DataPage extends StatelessWidget {
             text: tr('CSV, for Excel or Sheets'),
             last: true,
             go: false,
-            onTap: () => _save(context, 'lemad-${day()}.csv', '\ufeff${m.csv()}', 'text/csv'),
+            onTap: () => saveFile(context, 'lemad-${day()}.csv', utf8.encode('\ufeff${m.csv()}'), 'text/csv'),
           ),
         ]),
         Head(tr('Start over')),

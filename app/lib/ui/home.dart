@@ -14,8 +14,10 @@ import 'live.dart';
 import 'icons.dart';
 import 'manage/about.dart';
 import 'manage/appearance.dart';
+import 'manage/bills.dart';
 import 'manage/budgets.dart';
 import 'manage/data.dart';
+import 'manage/goals.dart';
 import 'manage/messages.dart';
 import 'manage/together.dart';
 import 'parts.dart';
@@ -39,6 +41,8 @@ class HomePage extends StatelessWidget {
       'accounts': () => const _Accounts(),
       'notes': () => const _Notes(),
       'budget': () => const _Budget(),
+      'bills': () => const _Bills(),
+      'goals': () => const _Goals(),
       'categories': () => _Categories(onMore: () => onTab(2)),
       'recent': () => _Recent(onMore: () => onTab(1)),
     };
@@ -88,6 +92,20 @@ class HomePage extends StatelessWidget {
                     ]),
                     last: true,
                     onTap: () => context.go(const NotificationsPage()),
+                  ),
+                ),
+              ),
+            for (final (t, why) in m.odd.take(2))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Panel(
+                  padding: EdgeInsets.zero,
+                  child: Line(
+                    icon: Icons.error_outline_rounded,
+                    title: '${t.title}, ${m.money(t.p.amount, cents: false)}',
+                    text: why.text(t, (n) => m.money(n, cents: false)),
+                    last: true,
+                    onTap: () => openTxn(context, t.id),
                   ),
                 ),
               ),
@@ -543,6 +561,38 @@ class _Budget extends StatelessWidget {
                   ],
                 ),
         ),
+      ],
+    );
+  }
+}
+
+/// What has to be paid within a week. There is nothing to see while nothing is due.
+class _Bills extends StatelessWidget {
+  const _Bills();
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, soon = m.dues.where((d) => d.days(m.now) <= 7).take(3).toList();
+    if (soon.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        Head(tr('Bills soon'), action: tr('All'), onAction: () => context.go(const BillsPage())),
+        Lines([for (final d in soon) DueLine(d, last: d == soon.last)]),
+      ],
+    );
+  }
+}
+
+/// The nearest goals, if there are any.
+class _Goals extends StatelessWidget {
+  const _Goals();
+  @override
+  Widget build(BuildContext context) {
+    final open = context.model.goals.where((p) => !p.done).take(2).toList();
+    if (open.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        Head(tr('Goals'), action: tr('All'), onAction: () => context.go(const GoalsPage())),
+        Lines([for (final p in open) GoalTile(p, last: p == open.last)]),
       ],
     );
   }

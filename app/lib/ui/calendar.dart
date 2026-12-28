@@ -8,6 +8,7 @@ import '../data/model.dart';
 import 'charts.dart';
 import 'home.dart';
 import 'icons.dart';
+import 'manage/bills.dart';
 import 'parts.dart';
 import 'theme.dart';
 import 'txns.dart';
@@ -39,8 +40,8 @@ class _CalendarPageState extends State<CalendarPage> {
     var month = _month ?? m.thisMonth;
     if (month.kind != m.settings.calendar) month = m.monthOf(month.start);
     final r = m.report(month), d = daysOf(m, r);
-    final due = <DateTime, List<Regular>>{};
-    for (final x in regulars(m.ledger.txns, m.now)) {
+    final due = <DateTime, List<Due>>{};
+    for (final x in _coming(m)) {
       (due[dayOf(x.next)] ??= []).add(x);
     }
     final lead = month.start.weekday - 1;
@@ -127,7 +128,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   if (x.earned > 0) sum('+${m.brief(x.earned)}'),
                   if (x.spent > 0) sum('−${m.brief(x.spent)}'),
                   if (x.earned == 0 && x.spent == 0 && coming != null)
-                    sum('${coming.first.last.incoming ? '+' : '−'}${m.brief(coming.first.amount)}?'),
+                    sum('${coming.first.incoming ? '+' : '−'}${m.brief(coming.first.amount)}?'),
                 ],
               ),
             ),
@@ -232,7 +233,7 @@ class _CalendarPageState extends State<CalendarPage> {
               ],
             ),
           ),
-          Lines([for (final x in later) _Expected(x, last: x == later.last)]),
+          Lines([for (final x in later) DueLine(x, last: x == later.last)]),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(
@@ -337,10 +338,12 @@ class _DaySheetState extends State<DaySheet> {
     final list = m.ledger.txns.where((t) => dayOf(t.date) == _day).toList();
     final sums = Totals();
     list.forEach(sums.add);
-    final coming = regulars(m.ledger.txns, m.now).where((x) => dayOf(x.next) == _day).toList();
+    final coming = _coming(m).where((x) => dayOf(x.next) == _day).toList();
     final by = <Category, int>{};
     for (final t in list.where((t) => t.counts && t.spent > 0)) {
-      by.update(t.category, (v) => v + t.spent, ifAbsent: () => t.spent);
+      for (final (c, n) in t.places) {
+        by.update(c, (v) => v + n, ifAbsent: () => n);
+      }
     }
     final cats = by.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final about = _about(m, sums, today);
@@ -370,7 +373,7 @@ class _DaySheetState extends State<DaySheet> {
               if (about.isNotEmpty) Text(about, style: context.text.bodyMedium!.copyWith(color: h.soft)),
               const SizedBox(height: 14),
               if (list.isNotEmpty) Sums(sums),
-              for (final x in coming) _Expected(x, last: true),
+              for (final x in coming) DueLine(x, last: true),
               if (cats.length > 1) ...[
                 Head(tr('Where it went'), padding: EdgeInsets.fromLTRB(0, 20, 0, 10)),
                 Ranking(
@@ -396,25 +399,5 @@ class _DaySheetState extends State<DaySheet> {
   }
 }
 
-class _Expected extends StatelessWidget {
-  const _Expected(this.x, {this.last = false});
-  final Regular x;
-  final bool last;
-  @override
-  Widget build(BuildContext context) {
-    final m = context.model, days = daysBetween(m.now, x.next);
-    final when = days == 0
-        ? tr('today')
-        : (days == 1
-              ? tr('tomorrow')
-              : (days > 0 ? tr('in {0} days', [days]) : tr('{0} day{1} late', [-days, days == -1 ? '' : 's'])));
-    return Line(
-      leading: CategoryBadge(x.last.category),
-      title: x.name,
-      text: tr('{0}, {1}. {2} months in a row.', [dayLabel(x.next, m.settings.calendar), when, x.months]),
-      value: m.money(x.last.incoming ? x.amount : -x.amount, sign: true, unit: false, cents: false),
-      last: last,
-      onTap: () => openTxn(context, x.last.id),
-    );
-  }
-}
+/// The bills, and the income that comes back each month.
+List<Due> _coming(AppModel m) => [...m.dues, ...pays(m.ledger.txns, m.now)]..sort((a, b) => a.next.compareTo(b.next));

@@ -1,4 +1,5 @@
 export 'src/banks.dart';
+export 'src/bills.dart';
 export 'src/calendar.dart';
 export 'src/categories.dart';
 export 'src/check.dart';
@@ -10,5 +11,6 @@ export 'src/ledger.dart';
 export 'src/model.dart';
 export 'src/reader.dart';
 export 'src/samples.dart';
+export 'src/unusual.dart';
 export 'src/words.dart';
 export 'src/writer.dart';

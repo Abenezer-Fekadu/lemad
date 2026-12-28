@@ -41,12 +41,17 @@ WHAT YOU SEE
 WHAT YOU CAN DO
 • Check a payment: did it go through, fail or come back?
 • Set budgets, and hear from Lemad before one runs out
+• See your bills before they are due, and save for your goals
+• Be told when a payment is unusual: much larger, paid twice, or with a new fee
+• Split a payment over several categories
 • Share a budget with your partner, family or friends, without names or messages
 • Search by name, amount, reference, account or category
 • Make your own categories, add notes, and enter cash
 • Teach Lemad a message it read wrongly by tapping its words
 • Lock the app with a PIN, fingerprint or face
-• Export a table for Excel or Sheets, and make backups
+• Put what is left of your budget on your home screen
+• Keep a report of the month as a PDF, or a table for Excel or Sheets
+• Make backups with a password, by hand or automatically
 
 MADE FOR ETHIOPIA
 Use the Gregorian or the Ethiopian calendar, in English, Amharic, Afaan Oromo or Tigrinya.
@@ -85,11 +90,14 @@ Lemad cannot move money, does not lend, and never asks for the PIN or password o
 ማድረግ የሚችሉት
 • ክፍያ ያረጋግጡ፦ ተሳክቷል፣ ከሽፏል ወይስ ተመልሷል?
 • በጀት ያውጡ፤ ከማለቁ በፊት ልማድ ይነግርዎታል
+• ቋሚ ክፍያዎችን ከቀናቸው በፊት ይወቁ፤ ለግቦችዎም ይቆጥቡ
+• ያልተለመደ ክፍያ ሲኖር ይወቁ፦ በጣም የበለጠ፣ ሁለት ጊዜ የተከፈለ ወይም አዲስ ኮሚሽን ያለው
 • ከትዳር አጋርዎ፣ ከቤተሰብ ወይም ከጓደኞች ጋር ያለ ስምና መልእክት በጀት ይጋሩ
 • በስም፣ በመጠን፣ በማጣቀሻ፣ በሒሳብ ወይም በምድብ ይፈልጉ
 • የራስዎን ምድቦች ይፍጠሩ፣ ማስታወሻና ጥሬ ገንዘብ ይጨምሩ
 • መተግበሪያውን በፒን፣ በጣት አሻራ ወይም በፊት ይቆልፉ
-• ለ Excel ወይም Sheets ሰንጠረዥ ያውጡ፤ መጠባበቂያም ያስቀምጡ
+• የወሩን ሪፖርት በፒዲኤፍ፣ ወይም ለ Excel ሰንጠረዥ ያውጡ
+• በይለፍ ቃል የተቆለፈ መጠባበቂያ ያስቀምጡ
 
 ለኢትዮጵያ የተሠራ
 የፈረንጅ ወይም የኢትዮጵያ የቀን አቆጣጠር፤ በአማርኛ፣ በአፋን ኦሮሞ፣ በትግርኛ ወይም በእንግሊዝኛ።

@@ -158,6 +158,25 @@ class Native {
           );
   }
 
+  /// What the widget says, whether the phone can put one on its home screen when asked, and asking it.
+  Future<void> widget(Map<String, Object?> says) async => android ? _ask<void>('widget', says) : null;
+  Future<bool> canPin() async => android && (await _ask<bool>('canPin') ?? false);
+  Future<void> pin() => _ask<bool>('pin');
+
+  /// Asks for a folder that Lemad may write to from then on. Null if none was chosen.
+  Future<({String folder, String name})?> pickFolder() async {
+    final m = android ? await _ask<Map<Object?, Object?>>('pickFolder') : null;
+    return m == null ? null : (folder: m['folder'] as String, name: m['name'] as String);
+  }
+
+  /// Writes a file into that folder. Of those that begin and end like it, the last few are kept.
+  Future<bool> keep(String folder, String name, Uint8List bytes) async =>
+      android && (await _ask<bool>('keep', {'folder': folder, 'name': name, 'bytes': bytes}) ?? false);
+
+  /// Hands a file to another app. False where that cannot be done.
+  Future<bool> shareFile(String name, String mime, Uint8List bytes) async =>
+      android && (await _ask<bool>('shareFile', {'name': name, 'mime': mime, 'bytes': bytes}) ?? false);
+
   Future<void> unfetch() => _ask<void>('unfetch');
   Future<void> install(String path) => _ask<bool>('install', path);
   Future<int> sdk() async => android ? await _ask<int>('sdk') ?? 0 : 0;

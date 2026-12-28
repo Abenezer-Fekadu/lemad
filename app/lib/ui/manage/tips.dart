@@ -16,6 +16,7 @@ import 'messages.dart';
 import 'publish.dart';
 import 'restart.dart';
 import 'together.dart';
+import 'vault.dart';
 
 /// What one would not find by looking.
 class TipsPage extends StatelessWidget {
@@ -92,6 +93,14 @@ class TipsPage extends StatelessWidget {
           tr('Hold a card to move it, or turn it off.'),
           const HomeLayoutPage(),
         ),
+        if (Native.android)
+          tip(
+            Icons.widgets_rounded,
+            6,
+            tr('A widget for your phone'),
+            tr('What you spent today and what is left, without opening Lemad'),
+            const HomeLayoutPage(),
+          ),
         Head(tr('To find things')),
         tip(
           Icons.search_rounded,
@@ -132,6 +141,12 @@ class TipsPage extends StatelessWidget {
         ),
         Head(tr('To make it yours')),
         tip(
+          Icons.call_split_rounded,
+          1,
+          tr('One payment, several categories'),
+          tr('Open a transaction and choose Split. Each part counts in its own category.'),
+        ),
+        tip(
           Icons.sell_rounded,
           4,
           tr('Teach a category once'),
@@ -169,6 +184,14 @@ class TipsPage extends StatelessWidget {
           const AppearancePage(),
         ),
         Head(tr('If something is wrong')),
+        if (Native.android)
+          tip(
+            Icons.sync_rounded,
+            2,
+            tr('Automatic backup'),
+            tr('To a folder that you choose, locked with a password.'),
+            const VaultPage(),
+          ),
         tip(
           Icons.restart_alt_rounded,
           1,

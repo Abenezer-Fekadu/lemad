@@ -147,6 +147,8 @@ class Background(context: Context, params: WorkerParameters) : Worker(context, p
                     Daily.prefs(applicationContext).edit().putLong("seen", last).apply()
                 }
                 if (Daily.due(applicationContext)) run("day")
+                // After midnight, the widget begins a new day.
+                if (Glance.old(applicationContext)) run("widget")
             }
             null -> run("messages")
             else -> run(task)

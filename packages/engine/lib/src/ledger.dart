@@ -3,13 +3,54 @@ import 'categories.dart';
 import 'model.dart';
 import 'words.dart';
 
+/// A part of a payment that belongs in a category of its own.
+class Share {
+  const Share(this.category, this.amount);
+  final String category;
+  final int amount;
+}
+
 /// What the user changed about a transaction. It is kept apart, so that reading the message again keeps it.
 class Edits {
-  const Edits({this.category, this.note, this.excluded, this.own, this.party});
+  const Edits({
+    this.category,
+    this.note,
+    this.excluded,
+    this.own,
+    this.party,
+    this.split = const [],
+    this.fine = false,
+  });
   final String? category, note, party;
   final bool? excluded, own;
 
-  bool get isEmpty => category == null && note == null && excluded == null && own == null && party == null;
+  /// What is taken out of its category and put into others. The rest stays, so that it always adds up.
+  final List<Share> split;
+
+  /// It looked unusual, and the user said that it is right.
+  final bool fine;
+
+  Edits copyWith({
+    Object? category = _keep,
+    Object? note = _keep,
+    Object? excluded = _keep,
+    Object? own = _keep,
+    Object? party = _keep,
+    List<Share>? split,
+    bool? fine,
+  }) => Edits(
+    category: category == _keep ? this.category : category as String?,
+    note: note == _keep ? this.note : note as String?,
+    excluded: excluded == _keep ? this.excluded : excluded as bool?,
+    own: own == _keep ? this.own : own as bool?,
+    party: party == _keep ? this.party : party as String?,
+    split: split ?? this.split,
+    fine: fine ?? this.fine,
+  );
+  static const _keep = Object();
+
+  bool get isEmpty =>
+      category == null && note == null && excluded == null && own == null && party == null && split.isEmpty && !fine;
 
   Map<String, Object?> toJson() => {
     if (category != null) 'category': category,
@@ -17,6 +58,11 @@ class Edits {
     if (excluded != null) 'excluded': excluded,
     if (own != null) 'own': own,
     if (party != null) 'party': party,
+    if (split.isNotEmpty)
+      'split': [
+        for (final x in split) [x.category, x.amount],
+      ],
+    if (fine) 'fine': true,
   };
   factory Edits.fromJson(Map<String, Object?> j) => Edits(
     category: j['category'] as String?,
@@ -24,6 +70,11 @@ class Edits {
     excluded: j['excluded'] as bool?,
     own: j['own'] as bool?,
     party: j['party'] as String?,
+    split: [
+      for (final x in (j['split'] as List?) ?? const [])
+        if (x is List && x.length == 2 && x[0] is String && x[1] is num) Share(x[0] as String, (x[1] as num).round()),
+    ],
+    fine: j['fine'] as bool? ?? false,
   );
 }
 
@@ -59,6 +110,28 @@ class Txn {
   /// Where [spent] belongs: of a transfer between one's own accounts, only the fee is spent.
   late Category _feeCategory;
   Category get spentOn => counts ? category : _feeCategory;
+
+  /// The categories that parts of it were put in, and how much.
+  List<(Category, int)> _split = const [];
+
+  /// What it takes from or adds to the month, by category: one of them, or several if it was split.
+  late final List<(Category, int)> places = () {
+    final all = incoming ? earned : spent;
+    if (all == 0) return const <(Category, int)>[];
+    if (_split.isEmpty || !counts) return [(incoming ? category : spentOn, all)];
+    var rest = all;
+    final out = <(Category, int)>[];
+    for (final (c, n) in _split) {
+      // A message that is read anew can turn out to be about less.
+      final x = n < rest ? n : rest;
+      if (x > 0) out.add((c, x));
+      rest -= x;
+    }
+    return [if (rest > 0) (category, rest), ...out];
+  }();
+
+  /// How much of it is in the category [id].
+  int within(String id) => places.fold(0, (s, x) => x.$1.id == id ? s + x.$2 : s);
 
   /// Null if there was no balance to check against.
   bool? verified;
@@ -105,6 +178,7 @@ class Txn {
     note,
     category.name,
     category.label,
+    for (final (c, _) in _split) '${c.name} ${c.label}',
     account.bank.name,
     account.label,
     p.ref,
@@ -236,6 +310,10 @@ class Ledger {
       t._feeCategory = categorizer.byId['fees'] ?? categorizer.categories.first;
       t.category =
           chosen ?? categorizer.pick(t.entry.edits.party == null ? t.p : t.p.copyWith(party: t.entry.edits.party));
+      t._split = [
+        for (final x in t.entry.edits.split)
+          if (categorizer.byId[x.category] case final c? when x.amount > 0 && c.id != t.category.id) (c, x.amount),
+      ];
     }
     final list = accounts.values.toList()..sort((a, b) => (b.balance ?? 0).compareTo(a.balance ?? 0));
     return Ledger._(out.reversed.toList(), list, duplicates);

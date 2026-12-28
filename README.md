@@ -13,13 +13,19 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 - **All your accounts** together and apart. Name them, see how each one stands month by month, and put numbers together that are the same account. Transfers between them count as neither income nor spending.
 - **Fees and VAT**: service fee, VAT and disaster levy, who took them, and how the last one came about.
 - **Calendar**: each day in and out, coloured by how much, and everything about a day when you touch it; and what comes every month, with the day it is next expected.
+- **Bills**: what you pay again and again is found by itself, and you hear of it two days before.
+- **Goals**: an amount and a day, and how much to put aside each month. A goal can follow the balance of an account.
+- **Says when something is odd**: much more than usual, paid twice, or a new fee.
+- **Split a payment** over several categories.
+- **A widget** with what you spent today and what is left of the budget (Android).
+- **Backups with a password**, by hand or by themselves into a folder of yours (Android).
 - **Check a payment** by its reference, amount or receipt: did it go through, fail or come back?
 - **Shared budgets**: each person sends a code with what they spent by day and category. No server, no names, no messages.
 - **Charts** by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar. Money can be a river from where it came to where it went, bubbles, a ring to run a finger around, tiles, bars or lines, and what is left of the budget is water in a tank.
 - **Your own way**: categories, budgets, notes, cash, nine colours, six typefaces, the size of the text, the bar, and what is on the home page.
 - **Four languages**: English, አማርኛ, Afaan Oromoo and ትግርኛ.
 - **Search** by name, amount, reference, account or category, or any of them together.
-- **A lock** with PIN, fingerprint or face, a **summary each evening** of what you spent and on what, backups to export and import, and a spreadsheet.
+- **A lock** with PIN, fingerprint or face, a **summary each evening** of what you spent and on what, a **report of the month as a PDF**, and a spreadsheet.
 - **Good to know**, a page with everything that is easy to miss.
 - **Updates itself** from the releases here.
 
@@ -51,7 +57,9 @@ The same page works in any browser, on any computer. Paste messages, open a back
 
 There is no account, no server and no tracking. Messages from people are passed over and not kept. Lemad goes online for two things, and both can be turned off: to ask GitHub for a new version, and for new extractors. The whole [privacy policy](https://lemad.vercel.app/privacy.html).
 
-The PIN keeps others out of the app. The data on the device is protected by the device itself, and backups are not encrypted, so keep them somewhere safe.
+The PIN keeps others out of the app. The data on the device is protected by the device itself.
+
+A backup with a password is a `.lemad` file: a line of JSON that says how the key is made (PBKDF2 with SHA-256, 310,000 rounds, a salt), and after it the backup, packed with gzip and encrypted with AES-256-GCM. Nobody can open it without the password. A backup without one is plain JSON, so keep it somewhere safe.
 
 ## How it is made
 
@@ -98,14 +106,14 @@ flutter test
 
 ### Release
 
-Raise `version` in `app/pubspec.yaml` (both parts: `1.4.1+8`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
+Raise `version` in `app/pubspec.yaml` (both parts: `1.5.1+9`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
 
 The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 
 The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
 
 ```sh
-flutter build appbundle --release --dart-define=LEMAD_VERSION=1.4.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
+flutter build appbundle --release --dart-define=LEMAD_VERSION=1.5.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
 ```
 
 The texts, pictures and answers for the store are in `store`.

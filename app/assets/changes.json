@@ -1,5 +1,47 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-28",
+    "title": "Plan ahead",
+    "changes": [
+      {
+        "icon": "calendar",
+        "title": "Bills",
+        "text": "What you pay again and again is found by itself, and you hear of it two days before"
+      },
+      {
+        "icon": "spark",
+        "title": "Goals",
+        "text": "Save for something with an amount and a day. Lemad says how much to put aside each month"
+      },
+      {
+        "icon": "bell",
+        "title": "Unusual payments",
+        "text": "Much more than usual, paid twice, or a new fee: Lemad tells you"
+      },
+      {
+        "icon": "budget",
+        "title": "Split a payment",
+        "text": "Over several categories, from the page of the transaction"
+      },
+      {
+        "icon": "chart",
+        "title": "A month as a PDF",
+        "text": "To keep or to share, at the end of Insights"
+      },
+      {
+        "icon": "phone",
+        "title": "A widget (Android)",
+        "text": "What you spent today and what is left, on your home screen"
+      },
+      {
+        "icon": "lock",
+        "title": "Backups with a password",
+        "text": "By hand, or on Android automatically into a folder of yours"
+      }
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-28",
     "title": "Budgets to look at",

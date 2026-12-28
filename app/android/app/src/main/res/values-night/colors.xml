@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ground">#0D1311</color>
+    <color name="glance_ground">#151D1A</color>
+    <color name="glance_ink">#E9EFEB</color>
+    <color name="glance_soft">#9DAAA3</color>
+    <color name="glance_track">#2A3531</color>
+    <color name="glance_accent">#5FCAA1</color>
+    <color name="glance_on">#0D1311</color>
+    <color name="glance_bad">#FF8F7D</color>
 </resources>

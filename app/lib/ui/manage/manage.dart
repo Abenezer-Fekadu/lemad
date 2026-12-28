@@ -11,10 +11,12 @@ import '../parts.dart';
 import 'about.dart';
 import 'updates.dart';
 import 'appearance.dart';
+import 'bills.dart';
 import 'budgets.dart';
 import 'categories.dart';
 import 'data.dart';
 import 'extractors.dart';
+import 'goals.dart';
 import 'messages.dart';
 import 'phone.dart';
 import 'publish.dart';
@@ -86,13 +88,12 @@ class ManagePage extends StatelessWidget {
               value: '${m.categories.where((c) => !c.hidden).length}',
               onTap: () => go(const CategoriesPage()),
             ),
-            Line(icon: Icons.track_changes_rounded, title: tr('Budgets'), onTap: () => go(const BudgetsPage())),
             Line(
-              icon: Icons.group_rounded,
-              title: tr('Shared budget'),
-              text: tr('With your partner, family or friends'),
-              value: m.people.isEmpty ? null : '${m.people.length + 1}',
-              onTap: () => go(const TogetherPage()),
+              icon: Icons.person_search_rounded,
+              title: tr('People and places'),
+              text: tr('Names that always go in one category'),
+              value: m.rules.isEmpty ? null : '${m.rules.length}',
+              onTap: () => go(const RulesPage()),
             ),
             Line(
               icon: Icons.percent_rounded,
@@ -100,25 +101,41 @@ class ManagePage extends StatelessWidget {
               value: m.money(m.report(m.thisMonth).totals.fees, cents: false),
               onTap: () => go(const FeesPage()),
             ),
-            Line(
-              icon: Icons.calendar_month_rounded,
-              title: tr('Calendar'),
-              text: tr('Day by day, and what is still to come'),
-              onTap: () => go(const CalendarPage()),
-            ),
+            Line(icon: Icons.calendar_month_rounded, title: tr('Calendar'), onTap: () => go(const CalendarPage())),
             Line(
               icon: Icons.verified_rounded,
               title: tr('Check a payment'),
               text: tr('Did it go through, fail or come back?'),
+              last: true,
               onTap: () => go(const CheckPage()),
             ),
+          ]),
+          Head(tr('Plan')),
+          Lines([
+            Line(icon: Icons.track_changes_rounded, title: tr('Budgets'), onTap: () => go(const BudgetsPage())),
             Line(
-              icon: Icons.person_search_rounded,
-              title: tr('People and places'),
-              text: tr('Names that always go in one category'),
-              value: m.rules.isEmpty ? null : '${m.rules.length}',
+              icon: Icons.event_repeat_rounded,
+              title: tr('Bills'),
+              text: m.dues.isEmpty
+                  ? tr('What you pay again and again')
+                  : '${m.dues.first.name}, ${m.untilDay(m.dues.first.next)}',
+              value: m.dues.isEmpty ? null : '${m.dues.length}',
+              onTap: () => go(const BillsPage()),
+            ),
+            Line(
+              icon: Icons.savings_rounded,
+              title: tr('Goals'),
+              text: m.goals.isEmpty ? tr('Save for something, step by step') : null,
+              value: m.goals.isEmpty ? null : '${m.goals.length}',
+              onTap: () => go(const GoalsPage()),
+            ),
+            Line(
+              icon: Icons.group_rounded,
+              title: tr('Shared budget'),
+              text: tr('With your partner, family or friends'),
+              value: m.people.isEmpty ? null : '${m.people.length + 1}',
               last: true,
-              onTap: () => go(const RulesPage()),
+              onTap: () => go(const TogetherPage()),
             ),
           ]),
           Head(tr('Messages')),

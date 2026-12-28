@@ -25,7 +25,7 @@ Category: utility, productivity, communication or other. No to violence, sexuali
 Google counts data as collected only when it leaves the device.
 
 - Does the app collect or share any of the required user data types? **No.** Messages, transactions and balances are worked on and kept on the device only.
-- Files and codes that people send themselves (a backup, a shared budget) are started by them and go where they choose.
+- Files and codes that people send themselves (a backup, a report, a shared budget) are started by them and go where they choose. Automatic backups are off until they choose a folder and a password, and are encrypted.
 - Privacy policy: https://lemad.vercel.app/privacy.html
 
 The app downloads a public file of message formats from GitHub. Nothing about the user is in that request.

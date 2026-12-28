@@ -13,7 +13,12 @@ import 'package:lemad/ui/onboarding.dart';
 import 'package:lemad/ui/manage/about.dart';
 import 'package:lemad/ui/manage/updates.dart';
 import 'package:lemad/ui/manage/appearance.dart';
+import 'package:lemad/ui/manage/bills.dart';
 import 'package:lemad/ui/manage/budgets.dart';
+import 'package:lemad/ui/manage/goals.dart';
+import 'package:lemad/ui/manage/vault.dart';
+import 'package:lemad/ui/report.dart';
+import 'package:lemad/ui/split.dart';
 import 'package:lemad/ui/manage/categories.dart';
 import 'package:lemad/ui/manage/data.dart';
 import 'package:lemad/ui/manage/extractors.dart';
@@ -105,6 +110,9 @@ void main() {
         CategoryPage(category: m.categories.first),
         const RulesPage(),
         const BudgetsPage(), //
+        const BillsPage(),
+        const GoalsPage(),
+        const VaultPage(),
         const ExtractorsPage(),
         ExtractorPage(m.engine.extractors.last.key),
         FormatPage(extractor: m.engine.extractors.last),
@@ -132,6 +140,25 @@ void main() {
         await scroll();
         expect(t.takeException(), isNull, reason: '$page');
         nav.pop();
+        await t.pumpAndSettle();
+      }
+      final (cost, goal) = (m.ledger.txns.firstWhere((x) => !x.incoming && x.counts), m.goals.first);
+      for (final (name, open) in <(String, void Function(BuildContext))>[
+        ('bill', (c) => openDue(c, m.dues.first.key)),
+        ('new bill', editBill),
+        ('goal', (c) => openGoal(c, goal.goal.id)),
+        ('new goal', editGoal),
+        ('put aside', (c) => putAside(c, goal)),
+        ('report', (c) => openReport(c, m.thisMonth)),
+        ('backup', backUpNow),
+        ('split', (c) => splitTxn(c, cost)),
+      ]) {
+        open(t.element(find.byType(Scaffold).first));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: name);
+        await scroll();
+        expect(t.takeException(), isNull, reason: name);
+        nav.popUntil((r) => r.isFirst);
         await t.pumpAndSettle();
       }
       // Names stay as they are.
@@ -377,6 +404,34 @@ void main() {
       expect(m.categories.firstWhere((c) => c.id == 'transport').budget, suggestBudget(m, c));
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a payment is split and put together again', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    await show(t, m, size: const Size(412, 900));
+    final x = m.ledger.txns.firstWhere((x) => !x.incoming && x.counts && x.category.id != 'health' && x.spent > 20000);
+    Txn now() => m.txn(x.id)!;
+    splitTxn(t.element(find.byType(Scaffold).first), x);
+    await t.pumpAndSettle();
+    final health = m.category('health').label;
+    await t.ensureVisible(find.text(health).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text(health).last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '99999999');
+    await t.pumpAndSettle();
+    expect(find.textContaining('more than was paid'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, '100');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect({for (final (c, n) in now().places) c.id: n}, {x.category.id: x.spent - 10000, 'health': 10000});
+    splitTxn(t.element(find.byType(Scaffold).first), now());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Do not split'));
+    await t.pumpAndSettle();
+    expect(now().places, hasLength(1));
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('a day of the calendar opens', (t) async {

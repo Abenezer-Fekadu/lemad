@@ -21,7 +21,9 @@ import 'insights.dart';
 import 'lock.dart';
 import 'manage/updates.dart';
 import 'manage/appearance.dart';
+import 'manage/bills.dart';
 import 'manage/budgets.dart';
+import 'manage/vault.dart';
 import 'manage/extractors.dart';
 import 'manage/manage.dart';
 import 'manage/messages.dart';
@@ -52,6 +54,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     _began = _m.settings.onboarded;
     _m
       ..addListener(_begin)
+      ..addListener(_paint)
       ..addListener(_speak);
     unawaited(_speak());
     Native.instance
@@ -72,9 +75,15 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     unawaited(_resume());
   }
 
+  /// The widget follows what the app shows, but not each message of a long scan.
+  void _paint() {
+    if (_m.scan?.finished ?? true) unawaited(_m.showWidget());
+  }
+
   /// Puts everything on the screen into another language when that is chosen, or comes with a backup.
   Future<void> _speak() async {
     if (!await useLanguage(_m.settings.language) || !mounted) return;
+    _paint();
     void again(Element e) {
       e
         ..markNeedsBuild()
@@ -93,6 +102,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _m
       ..removeListener(_begin)
+      ..removeListener(_paint)
       ..removeListener(_speak);
     super.dispose();
   }
@@ -108,11 +118,13 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     await _m.takeActs();
     await _m.takeArrived();
     await _m.catchUp();
+    _paint();
     // If the alarm did not get through.
     if (!_m.settings.demo && await Native.instance.dayDue()) await _m.tellDay();
     if (DateTime.now().difference(_looked) < const Duration(hours: 1)) return;
     _looked = DateTime.now();
     await _m.applySchedule();
+    unawaited(_m.backUp());
     if (_m.settings.autoExtractors && !_m.settings.demo) await widget.updates.updatePack(_m);
     if (_m.settings.autoUpdate) await widget.updates.check(quiet: true);
   }
@@ -142,6 +154,10 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
             c.go<void>(const ReviewPage());
           case 'budgets':
             c.go<void>(const BudgetsPage());
+          case 'bills':
+            c.go<void>(const BillsPage());
+          case 'vault':
+            c.go<void>(const VaultPage());
           case 'update':
             c.go<void>(const UpdatesPage());
         }

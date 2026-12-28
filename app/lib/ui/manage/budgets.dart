@@ -79,7 +79,7 @@ class BudgetRing extends StatelessWidget {
             duration: context.ms(1000),
             curve: Curves.easeOutCubic,
             builder: (_, t, child) => CustomPaint(
-              painter: _DialPainter(t, null, color, h, width: 4.5, sweep: 2 * math.pi),
+              painter: DialPainter(t, null, color, h, width: 4.5, sweep: 2 * math.pi),
               child: child,
             ),
             child: Center(child: CategoryBadge(c, size: size - 18)),
@@ -115,8 +115,8 @@ class BudgetRing extends StatelessWidget {
   }
 }
 
-class _DialPainter extends CustomPainter {
-  _DialPainter(this.share, this.pace, this.color, this.hues, {required this.width, required this.sweep});
+class DialPainter extends CustomPainter {
+  DialPainter(this.share, this.pace, this.color, this.hues, {required this.width, required this.sweep});
   final double share, width, sweep;
 
   /// How much of the month has passed.
@@ -162,7 +162,7 @@ class _DialPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DialPainter o) => o.share != share || o.pace != pace || o.color != color || o.hues != hues;
+  bool shouldRepaint(DialPainter o) => o.share != share || o.pace != pace || o.color != color || o.hues != hues;
 }
 
 class BudgetsPage extends StatelessWidget {
@@ -270,7 +270,7 @@ class _First extends StatelessWidget {
               width: 128,
               height: 112,
               child: CustomPaint(
-                painter: _DialPainter(.62, .5, h.accent, h, width: 13, sweep: _Dial.sweep),
+                painter: DialPainter(.62, .5, h.accent, h, width: 13, sweep: _Dial.sweep),
                 child: Center(child: Icon(Icons.track_changes_rounded, size: 36, color: h.accent)),
               ),
             ),
@@ -327,7 +327,7 @@ class _Dial extends StatelessWidget {
               duration: context.ms(1300),
               curve: Curves.easeOutCubic,
               builder: (_, t, child) => CustomPaint(
-                painter: _DialPainter(t, pace < 1 ? pace : null, color, h, width: 17, sweep: sweep),
+                painter: DialPainter(t, pace < 1 ? pace : null, color, h, width: 17, sweep: sweep),
                 child: child,
               ),
               child: Padding(

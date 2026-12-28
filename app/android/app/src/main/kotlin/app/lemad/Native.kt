@@ -25,6 +25,7 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
     private val channel = MethodChannel(messenger, "lemad/native").apply { setMethodCallHandler(this@Native) }
     private val main = Handler(Looper.getMainLooper())
     private var asking: Pair<Int, MethodChannel.Result>? = null
+    private var picking: MethodChannel.Result? = null
     private var ready = false
     private var payload: String? = null
     var onReady: (() -> Unit)? = null
@@ -57,6 +58,26 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         if (code != asked) return
         asking = null
         result.success(if (code == SMS) can(Manifest.permission.READ_SMS) else canNotify())
+    }
+
+    /** A folder was chosen, or none. */
+    fun chosen(code: Int, folder: Uri?) {
+        if (code != FOLDER) return
+        val result = picking ?: return
+        picking = null
+        if (folder == null) result.success(null) else later(result) { Files.take(context, folder) }
+    }
+
+    private fun pick(result: MethodChannel.Result) {
+        val a = activity ?: return result.success(null)
+        picking?.success(null)
+        picking = result
+        try {
+            a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)
+        } catch (e: Exception) {
+            picking = null
+            result.error("failed", e.message, null)
+        }
     }
 
     private fun can(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -153,6 +174,18 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             }
             "fetched" -> later(result) { Fetch.look(context) }
             "unfetch" -> later(result) { Fetch.drop(context) }
+            "widget" -> {
+                Glance.says(context, call.arguments as Map<*, *>)
+                result.success(null)
+            }
+            "canPin" -> result.success(Glance.canPin(context))
+            "pin" -> result.success(Glance.pin(context))
+            "pickFolder" -> pick(result)
+            "keep" -> later(result) { Files.keep(context, call.argument("folder")!!, call.argument("name")!!, call.argument("bytes")!!) }
+            "shareFile" -> io.execute {
+                val send = try { Files.share(context, call.argument("name")!!, call.argument("mime")!!, call.argument("bytes")!!) } catch (e: Exception) { null }
+                main.post { if (send == null) result.success(false) else start(result, send) }
+            }
             "sdk" -> result.success(Build.VERSION.SDK_INT)
             "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null))
             "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
@@ -180,12 +213,13 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
     companion object {
         private const val SMS = 71
         private const val NOTIFY = 72
+        private const val FOLDER = 7300
         private val io = Executors.newSingleThreadExecutor()
 
-        /** The app on the screen, if it runs. */
         /** Whether someone looks at the app. Behind other apps, nothing may be opened. */
         @Volatile var shown = false
 
+        /** The app on the screen, if it runs. */
         var ui: Native? = null
     }
 }

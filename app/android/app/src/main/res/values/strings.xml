@@ -14,4 +14,8 @@
     <string name="update_ready_about">Open Lemad to install it.</string>
     <string name="update_failed">The update was not installed</string>
     <string name="no_reason">Android gave no reason.</string>
+    <string name="spent_today">Spent today</string>
+    <string name="glance_about">What you spent today, and what is left of your budget</string>
+    <string name="glance_line">ETB 9,300 left in December</string>
+    <string name="open_first">Open Lemad to begin.</string>
 </resources>
