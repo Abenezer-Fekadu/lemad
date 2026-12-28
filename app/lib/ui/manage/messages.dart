@@ -32,6 +32,58 @@ String statusName(Status s) => switch (s) {
   Status.unknown => tr('Unknown sender'),
 };
 
+/// Takes messages away, and says how to get them back.
+Future<void> removeMsgs(BuildContext context, List<Msg> all) async {
+  final m = context.still, bar = ScaffoldMessenger.of(context);
+  if (all.length > 1 &&
+      !await context.sure(
+        tr('Remove {0} messages?', [all.length]),
+        tr('They leave Lemad and do not come back. The messages on your phone stay as they are.'),
+        tr('Remove'),
+      )) {
+    return;
+  }
+  await m.removeMessages(all);
+  bar
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(tr('{0} message{1} removed', [all.length, all.length == 1 ? '' : 's'])),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        action: SnackBarAction(label: tr('Undo'), onPressed: () => m.putBack(all)),
+      ),
+    );
+}
+
+/// A message that can be swiped away, unless money moved in it.
+class SwipeTile extends StatelessWidget {
+  const SwipeTile(this.x, {super.key, this.last = false});
+  final Msg x;
+  final bool last;
+  @override
+  Widget build(BuildContext context) {
+    final h = context.hues, tile = MsgTile(x, last: last);
+    if (x.status == Status.transaction) return tile;
+    Widget under(Alignment a) => ColoredBox(
+      color: h.tint(h.bad, .2),
+      child: Align(
+        alignment: a,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Icon(Icons.delete_outline_rounded, color: h.bad),
+        ),
+      ),
+    );
+    return Dismissible(
+      key: ValueKey(x.id),
+      background: under(Alignment.centerLeft),
+      secondaryBackground: under(Alignment.centerRight),
+      onDismissed: (_) => removeMsgs(context, [x]),
+      child: tile,
+    );
+  }
+}
+
 class MsgTile extends StatelessWidget {
   const MsgTile(this.x, {super.key, this.last = false});
   final Msg x;
@@ -139,7 +191,7 @@ class _MessagesPageState extends State<MessagesPage> {
                           onTap: () => setState(() => _status = null),
                         ),
                         for (final s in Status.values)
-                          if (all.any((x) => x.status == s))
+                          if (s == _status || all.any((x) => x.status == s))
                             Pill(
                               '${statusName(s)} ${all.where((x) => x.status == s).length}',
                               on: _status == s,
@@ -148,6 +200,32 @@ class _MessagesPageState extends State<MessagesPage> {
                       ],
                     ),
                   ),
+                  // Only what is no transaction can go at once.
+                  if (_status != null && _status != Status.transaction && list.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(tr('Swipe one away, or remove them all.'), style: context.text.bodySmall),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: context.hues.bad),
+                            onPressed: () => removeMsgs(context, list),
+                            icon: const Icon(Icons.delete_sweep_rounded, size: 20),
+                            label: Text(tr('Remove {0}', [list.length])),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (m.removed > 0 && _text.isEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: m.bringBack,
+                        child: Text(tr('Bring back {0} that you removed', [m.removed])),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -171,7 +249,7 @@ class _MessagesPageState extends State<MessagesPage> {
                       bottom: Radius.circular(i == list.length - 1 ? 20 : 0),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: MsgTile(list[i], last: i == list.length - 1),
+                    child: SwipeTile(list[i], last: i == list.length - 1),
                   ),
                 ),
               ),
@@ -189,7 +267,15 @@ class ReviewPage extends StatelessWidget {
     final list = context.model.toReview;
     return Page2(
       title: tr('To look at'),
-      actions: [TextButton(onPressed: () => context.go(const RestartPage()), child: Text(tr('Read again')))],
+      actions: [
+        TextButton(onPressed: () => context.go(const RestartPage()), child: Text(tr('Read again'))),
+        if (list.isNotEmpty)
+          IconButton(
+            tooltip: tr('Remove all of these'),
+            icon: const Icon(Icons.delete_sweep_rounded),
+            onPressed: () => removeMsgs(context, list),
+          ),
+      ],
       lead: list.isEmpty
           ? null
           : tr(
@@ -199,7 +285,7 @@ class ReviewPage extends StatelessWidget {
         if (list.isEmpty)
           Empty(Icons.done_all_rounded, tr('All clear'), tr('Every message was understood.'))
         else
-          Lines([for (final x in list) MsgTile(x, last: x == list.last)]),
+          Lines([for (final x in list) SwipeTile(x, key: ValueKey(x.id), last: x == list.last)]),
       ],
     );
   }
@@ -301,6 +387,19 @@ class MessagePage extends StatelessWidget {
               ),
             ),
         ],
+        if (x.status != Status.transaction)
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: h.bad),
+              onPressed: () {
+                removeMsgs(context, [x]);
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              label: Text(tr('Remove this message')),
+            ),
+          ),
       ],
     );
   }

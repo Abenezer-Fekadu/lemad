@@ -21,6 +21,16 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    override fun onStart() {
+        super.onStart()
+        Native.shown = true
+    }
+
+    override fun onStop() {
+        Native.shown = false
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

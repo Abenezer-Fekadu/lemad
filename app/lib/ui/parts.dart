@@ -525,9 +525,12 @@ class Pick<T> extends StatelessWidget {
 
 /// A filter that is on or off.
 class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, required this.on, required this.onTap, this.icon, this.menu = false});
+  const Pill(this.label, {super.key, required this.on, required this.onTap, this.icon, this.menu = false, this.ground});
   final String label;
   final bool on, menu;
+
+  /// Where it does not lie on the ground of a page.
+  final Color? ground;
   final VoidCallback onTap;
   final IconData? icon;
   @override
@@ -540,7 +543,10 @@ class Pill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: AnimatedContainer(
           duration: context.ms(180),
-          decoration: BoxDecoration(color: on ? h.accent : h.surface, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: on ? h.accent : ground ?? h.surface,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

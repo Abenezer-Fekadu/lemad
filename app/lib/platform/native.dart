@@ -21,6 +21,9 @@ class Native {
   void Function(String payload)? onOpened;
   void Function()? onArrived;
 
+  /// A new version was not installed: called off if there is no reason.
+  void Function(String? problem)? onInstalled;
+
   /// Android asks for something to be done, with a screen or without: see [AppModel.work].
   Future<void> Function(String task)? onWork;
 
@@ -41,6 +44,8 @@ class Native {
           onOpened?.call(call.arguments as String);
         case 'arrived':
           onArrived?.call();
+        case 'installed':
+          onInstalled?.call(call.arguments as String?);
         case 'work':
           await onWork?.call(call.arguments as String);
       }
@@ -136,8 +141,33 @@ class Native {
   Future<bool> share(String text) async => android ? await _ask<bool>('share', text) ?? false : false;
   Future<bool> canInstall() async => await _ask<bool>('canInstall') ?? false;
   Future<void> askInstall() => _ask<bool>('askInstall');
+
+  /// Has Android itself get a new version, so that it goes on without the app. [about] comes back with [fetched].
+  Future<void> fetch({required String url, required String name, required String title, required String about}) =>
+      _ask<bool>('fetch', {'url': url, 'name': name, 'title': title, 'about': about});
+  Future<Fetched?> fetched() async {
+    final m = android ? await _ask<Map<Object?, Object?>>('fetched') : null;
+    return m == null
+        ? null
+        : Fetched(
+            m['state'] as String,
+            about: m['about'] as String? ?? '',
+            path: m['path'] as String? ?? '',
+            got: (m['got'] as num? ?? 0).round(),
+            total: (m['total'] as num? ?? 0).round(),
+          );
+  }
+
+  Future<void> unfetch() => _ask<void>('unfetch');
   Future<void> install(String path) => _ask<bool>('install', path);
   Future<int> sdk() async => android ? await _ask<int>('sdk') ?? 0 : 0;
+}
+
+/// How far a new version is: "asked" for, "running", "waiting" for a connection, "done" or "failed".
+class Fetched {
+  const Fetched(this.state, {required this.about, required this.path, this.got = 0, this.total = 0});
+  final String state, about, path;
+  final int got, total;
 }
 
 /// A button of a notification.

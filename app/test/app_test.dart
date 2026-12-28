@@ -11,7 +11,9 @@ import 'package:lemad/ui/app.dart';
 import 'package:lemad/ui/lock.dart';
 import 'package:lemad/ui/onboarding.dart';
 import 'package:lemad/ui/manage/about.dart';
+import 'package:lemad/ui/manage/updates.dart';
 import 'package:lemad/ui/manage/appearance.dart';
+import 'package:lemad/ui/manage/budgets.dart';
 import 'package:lemad/ui/manage/categories.dart';
 import 'package:lemad/ui/manage/data.dart';
 import 'package:lemad/ui/manage/extractors.dart';
@@ -320,6 +322,61 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Look for a new version'), play ? findsNothing : findsOneWidget);
     expect(find.text('Look for new versions'), play ? findsNothing : findsOneWidget);
+  });
+
+  testWidgets('what is no transaction can be removed', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    await t.runAsync(
+      () => m.ingest([
+        for (var i = 0; i < 3; i++)
+          RawMessage(
+            sender: 'CBE',
+            body: 'Dear customer, your transfer of ETB ${i + 5}00.00 failed because of insufficient balance.',
+            date: now.subtract(Duration(hours: i + 1)),
+          ),
+      ]),
+    );
+    final n = m.messages.length;
+    final some = m.messages.values.where((x) => x.body.contains('failed because of insufficient')).toList();
+    expect(some, hasLength(3));
+    expect(some.where((x) => x.status == Status.transaction), isEmpty);
+    await show(t, m);
+    t
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => MessagePage(some.first.id)));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Remove this message'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove this message'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pumpAndSettle();
+    expect(m.messages, hasLength(n - 1));
+    expect(find.text('1 message removed'), findsOneWidget);
+    await t.tap(find.text('Undo'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pumpAndSettle();
+    expect(m.messages, hasLength(n));
+  });
+
+  testWidgets('a budget is set with a suggestion', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    for (final (size, text) in const [(Size(320, 640), 1.6), (Size(412, 900), 1.0)]) {
+      await show(t, m, size: size, text: text);
+      final c = m.categories.firstWhere((c) => c.id == 'transport');
+      editBudget(t.element(find.byType(Scaffold).first), c);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.ensureVisible(find.textContaining('Usual:'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Usual:'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Save'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(m.categories.firstWhere((c) => c.id == 'transport').budget, suggestBudget(m, c));
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a day of the calendar opens', (t) async {

@@ -14,7 +14,7 @@ import 'live.dart';
 import 'icons.dart';
 import 'manage/about.dart';
 import 'manage/appearance.dart';
-import 'manage/categories.dart';
+import 'manage/budgets.dart';
 import 'manage/data.dart';
 import 'manage/messages.dart';
 import 'manage/together.dart';
@@ -496,9 +496,8 @@ class _Budget extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = context.model, r = m.report(m.thisMonth);
     final by = {for (final s in r.categories(Side.expense)) s.of.id: s.amount};
-    final set = m.categories.where((c) => c.budget != null && !c.hidden && c.side == Side.expense).toList()
+    final set = m.categories.where((c) => (c.budget ?? 0) > 0 && !c.hidden && c.side == Side.expense).toList()
       ..sort((a, b) => ((by[b.id] ?? 0) / b.budget!).compareTo((by[a.id] ?? 0) / a.budget!));
-    final pace = r.daysSoFar(m.now) / r.month.days;
     return Column(
       children: [
         Head(tr('Budget'), action: tr('Change'), onAction: () => context.go(const BudgetsPage())),
@@ -516,13 +515,30 @@ class _Budget extends StatelessWidget {
                   children: [
                     if (m.settings.budget case final b?)
                       Padding(padding: const EdgeInsets.fromLTRB(9, 0, 9, 4), child: _Left(r, b)),
-                    for (final c in set.take(3))
-                      BudgetBar(
-                        name: c.label,
-                        leading: CategoryBadge(c, size: 36),
-                        spent: by[c.id] ?? 0,
-                        budget: c.budget!,
-                        pace: pace,
+                    if (set.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 12, 9, 9),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final c in set.take(MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 3 : 4))
+                              Expanded(
+                                child: Press(
+                                  child: Semantics(
+                                    button: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => editBudget(context, c),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                                        child: BudgetRing(c, by[c.id] ?? 0),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -556,6 +572,7 @@ class _Left extends StatelessWidget {
       pace: pace > 0 && !over ? pace : null,
       color: over ? h.bad : (share < .2 ? h.palette[3] : h.accent),
       height: 104 + MediaQuery.textScalerOf(context).scale(40),
+      onTap: () => context.go(const BudgetsPage()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

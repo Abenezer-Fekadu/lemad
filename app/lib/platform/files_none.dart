@@ -1,8 +1,4 @@
-abstract class OutFile {
-  String get path;
-  Future<void> add(List<int> bytes);
-  Future<void> close();
-  Future<void> delete();
-}
+import 'dart:typed_data';
 
-Future<OutFile> create(String name) => throw UnsupportedError('There are no files on the web.');
+/// The bytes of a file, piece by piece.
+Stream<List<int>> read(String path) => Stream.value(Uint8List(0));

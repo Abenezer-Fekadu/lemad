@@ -1,65 +1,211 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-28",
+    "title": "Budgets to look at",
+    "changes": [
+      {
+        "icon": "budget",
+        "title": "Budgets come alive",
+        "text": "A dial for the month, a line that shows how it runs, and a glass of water for each category"
+      },
+      {
+        "icon": "spark",
+        "title": "Budgets that suit you",
+        "text": "Lemad suggests amounts from what you really spend, and shows each category over six months"
+      },
+      {
+        "icon": "update",
+        "title": "Updates that go on",
+        "text": "The download continues when you leave Lemad, and is still there when you come back"
+      },
+      {
+        "icon": "message",
+        "title": "Remove messages",
+        "text": "Swipe away those that are no transaction, or remove all of them at once. They stay away"
+      },
+      {
+        "icon": "paint",
+        "title": "A page for what is new",
+        "text": "What each version brought is easy to read now"
+      }
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-28",
+    "title": "Your accounts, sorted out",
     "changes": [
-      "One account that a bank writes with different numbers is one account again. Lemad notices by the balances, and you can put accounts together yourself",
-      "Give each account a name and its full number, with the pencil under Accounts",
-      "A page for each account: how it stands, and every transaction, month by month",
-      "Put away an account that is closed, or one that is not yours"
+      {
+        "icon": "account",
+        "title": "One account is one account",
+        "text": "Numbers that a bank writes differently are put together, by Lemad or by you"
+      },
+      {
+        "icon": "name",
+        "title": "Names and full numbers",
+        "text": "Give each account its own, with the pencil under Accounts"
+      },
+      {
+        "icon": "chart",
+        "title": "A page for each account",
+        "text": "How it stands, and every transaction, month by month"
+      },
+      {
+        "icon": "check",
+        "title": "Put accounts away",
+        "text": "For one that is closed, or that is not yours"
+      }
     ]
   },
   {
     "version": "1.2.0",
     "date": "2026-12-27",
+    "title": "Notifications with buttons",
     "changes": [
-      "Every transaction pops up as it happens, with the fee, the balance and what you spent today",
-      "Notifications have buttons: put it in a category, or write a note, without opening Lemad",
-      "A daily summary at nine in the evening: what you spent, on what, and how it compares. Change the time under Notifications",
-      "If your phone holds messages back, Lemad finds them within minutes, says so, and shows which setting to change"
+      {
+        "icon": "bell",
+        "title": "Told at once",
+        "text": "Every transaction pops up as it happens, with the fee, the balance and what you spent today"
+      },
+      {
+        "icon": "spark",
+        "title": "Done in the notification",
+        "text": "Put it in a category or write a note without opening Lemad"
+      },
+      {
+        "icon": "calendar",
+        "title": "A summary each evening",
+        "text": "What you spent, on what, and how it compares. Change the time under Notifications"
+      },
+      {
+        "icon": "phone",
+        "title": "Messages that are held back",
+        "text": "If your phone does that, Lemad finds them within minutes and shows which setting to change"
+      }
     ]
   },
   {
     "version": "1.1.1",
     "date": "2026-12-27",
+    "title": "A new address",
     "changes": [
-      "The web app and the privacy policy have a new address: lemad.vercel.app"
+      {
+        "icon": "link",
+        "title": "lemad.vercel.app",
+        "text": "The web app and the privacy policy have moved there"
+      }
     ]
   },
   {
     "version": "1.1.0",
     "date": "2026-12-27",
+    "title": "Four languages",
     "changes": [
-      "Speaks Amharic, Afaan Oromo and Tigrinya. Choose one when you start, or under Look",
-      "New icons, drawn for Lemad: an eye that really closes, and a round house for home",
-      "Long names are no longer cut, and nothing covers your amounts",
-      "Says exactly what it does with your messages before Android asks you to allow it",
-      "A privacy policy, under About"
+      {
+        "icon": "language",
+        "title": "Speaks your language",
+        "text": "Amharic, Afaan Oromo and Tigrinya. Choose one when you start, or under Look"
+      },
+      {
+        "icon": "paint",
+        "title": "New icons",
+        "text": "Drawn for Lemad: an eye that really closes, and a round house for home"
+      },
+      {
+        "icon": "name",
+        "title": "Room for everything",
+        "text": "Long names are no longer cut, and nothing covers your amounts"
+      },
+      {
+        "icon": "message",
+        "title": "Says what it does",
+        "text": "Exactly what happens with your messages, before Android asks you to allow it"
+      },
+      {
+        "icon": "lock",
+        "title": "A privacy policy",
+        "text": "Under About"
+      }
     ]
   },
   {
     "version": "1.0.1",
     "date": "2026-12-26",
+    "title": "Installs everywhere",
     "changes": [
-      "Installs on phones that called the first version an invalid package",
-      "Half the size to download"
+      {
+        "icon": "phone",
+        "title": "Installs on every phone",
+        "text": "Some called the first version an invalid package"
+      },
+      {
+        "icon": "update",
+        "title": "Half the size",
+        "text": "It is much quicker to download"
+      }
     ]
   },
   {
     "version": "1.0.0",
     "date": "2026-12-26",
+    "title": "The first one",
     "changes": [
-      "Reads the messages of 33 Ethiopian banks and wallets, and tells you what each one says as it arrives",
-      "Writes its own extractors for formats it has not seen, and new versions when a bank changes one",
-      "All balances in one place, checked against every message",
-      "Fees, VAT and the disaster levy: what they add up to, who took them and how they come about",
-      "A calendar of your days, with what is still to come this month",
-      "Check a payment: did it go through, fail or come back?",
-      "Charts to play with: a river of money, bubbles, a ring, tiles, bars and lines, in the Gregorian or the Ethiopian calendar",
-      "Budgets, also shared with others, and your own categories, notes and cash",
-      "Nine colours, six typefaces and a bar that you can slide along",
-      "A lock with PIN, fingerprint or face, and a summary each evening",
-      "New versions and new formats by themselves"
+      {
+        "icon": "bank",
+        "title": "33 banks and wallets",
+        "text": "Reads their messages, and tells you what each one says as it arrives"
+      },
+      {
+        "icon": "read",
+        "title": "Writes its own extractors",
+        "text": "For formats it has not seen, and new versions when a bank changes one"
+      },
+      {
+        "icon": "account",
+        "title": "All balances in one place",
+        "text": "Checked against every message"
+      },
+      {
+        "icon": "fees",
+        "title": "Fees, VAT and the disaster levy",
+        "text": "What they add up to, who took them and how they come about"
+      },
+      {
+        "icon": "calendar",
+        "title": "A calendar of your days",
+        "text": "With what is still to come this month"
+      },
+      {
+        "icon": "check",
+        "title": "Check a payment",
+        "text": "Did it go through, fail or come back?"
+      },
+      {
+        "icon": "chart",
+        "title": "Charts to play with",
+        "text": "A river of money, bubbles, a ring, tiles, bars and lines, in the Gregorian or the Ethiopian calendar"
+      },
+      {
+        "icon": "budget",
+        "title": "Budgets",
+        "text": "Also shared with others, and your own categories, notes and cash"
+      },
+      {
+        "icon": "paint",
+        "title": "Your own look",
+        "text": "Nine colours, six typefaces and a bar that you can slide along"
+      },
+      {
+        "icon": "lock",
+        "title": "A lock",
+        "text": "With PIN, fingerprint or face"
+      },
+      {
+        "icon": "update",
+        "title": "Stays up to date",
+        "text": "New versions and new formats come by themselves"
+      }
     ]
   }
 ]

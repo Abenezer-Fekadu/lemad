@@ -250,6 +250,10 @@ class AppModel extends ChangeNotifier {
     messages
       ..clear()
       ..addAll((await _store.all(C.messages)).map((k, v) => MapEntry(k, Msg.fromJson(k, v))));
+    _gone = {
+      for (final MapEntry(:key, :value) in (meta['gone'] ?? const {}).entries)
+        key: {for (final d in value! as List) (d as num).round()},
+    };
     _byPrint = {};
     for (final m in messages.values) {
       (_byPrint[fingerprint(m.sender, m.body)] ??= []).add(m.id);
@@ -401,7 +405,9 @@ class AppModel extends ChangeNotifier {
   }
 
   bool _known(RawMessage m, String print) =>
-      (_byPrint[print] ?? const []).any((id) => messages[id]!.date.difference(m.date).abs() < const Duration(days: 1));
+      (_byPrint[print] ?? const []).any((id) => _near(messages[id]!.date, m.date)) ||
+      (_gone[print] ?? const {}).any((d) => _near(DateTime.fromMillisecondsSinceEpoch(d), m.date));
+  static bool _near(DateTime a, DateTime b) => a.difference(b).abs() < const Duration(days: 1);
 
   /// Takes in what is new among [raw]. [live] messages have just arrived, and are told about.
   Future<List<Msg>> ingest(List<RawMessage> raw, {String source = 'inbox', bool live = false, bool show = false}) =>
@@ -993,14 +999,53 @@ class AppModel extends ChangeNotifier {
     await _put(m);
   }
 
-  Future<void> removeMessage(String id) async {
-    messages.remove(id);
-    for (final l in _byPrint.values) {
-      l.remove(id);
+  Future<void> removeMessage(String id) => removeMessages([messages[id]!]);
+
+  /// Removes messages for good: they are not taken in again, although they still are in the inbox of the phone.
+  Future<void> removeMessages(Iterable<Msg> some) => _inTurn(() async {
+    final all = some.where((m) => messages.containsKey(m.id)).toList();
+    for (final m in all) {
+      messages.remove(m.id);
+      final print = fingerprint(m.sender, m.body);
+      _byPrint[print]?.remove(m.id);
+      // Nothing of what it said is kept, only that it was there.
+      if (!m.manual) (_gone[print] ??= {}).add(m.date.millisecondsSinceEpoch);
     }
-    await _store.delete(C.messages, [id]);
+    await _store.delete(C.messages, [for (final m in all) m.id]);
+    await _saveGone();
     _rebuild();
+  });
+
+  /// Puts back what was just removed.
+  Future<void> putBack(Iterable<Msg> some) => _inTurn(() async {
+    for (final m in some) {
+      messages[m.id] = m;
+      final print = fingerprint(m.sender, m.body);
+      (_byPrint[print] ??= []).add(m.id);
+      final days = _gone[print]?..remove(m.date.millisecondsSinceEpoch);
+      if (days?.isEmpty ?? false) _gone.remove(print);
+    }
+    await _store.put(C.messages, {for (final m in some) m.id: m.toJson()});
+    await _saveGone();
+    _rebuild();
+  });
+
+  /// How many messages were removed, and looking for them in the inbox again.
+  int get removed => _gone.values.fold(0, (n, days) => n + days.length);
+  Future<void> bringBack() async {
+    await _inTurn(() async {
+      _gone.clear();
+      await _saveGone();
+      notifyListeners();
+    });
+    await catchUp(everything: true);
   }
+
+  /// When the removed messages came, by their fingerprints.
+  var _gone = <String, Set<int>>{};
+  Future<void> _saveGone() => _store.put(C.meta, {
+    'gone': {for (final MapEntry(:key, :value) in _gone.entries) key: value.toList()},
+  });
 
   /// A pack from GitHub. True if it was newer.
   Future<bool> usePack(Doc json) => _inTurn(() async {

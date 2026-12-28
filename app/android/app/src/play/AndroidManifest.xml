@@ -4,5 +4,6 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove"/>
     <application>
         <receiver android:name="app.lemad.UpdateReceiver" tools:node="remove"/>
+        <receiver android:name="app.lemad.FetchReceiver" tools:node="remove"/>
     </application>
 </manifest>

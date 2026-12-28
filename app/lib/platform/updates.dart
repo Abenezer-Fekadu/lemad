@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:lemad_engine/lemad_engine.dart' show tr;
@@ -27,6 +28,26 @@ class Release {
   final Uri? apk;
   final int size;
   final String? sha256;
+
+  String toJson() => jsonEncode({
+    'version': version,
+    'notes': notes,
+    'apk': apk?.toString(),
+    'size': size,
+    'sha256': sha256,
+    'page': page,
+  });
+  factory Release.fromJson(String s) {
+    final j = jsonDecode(s) as Map<String, Object?>;
+    return Release(
+      j['version'] as String,
+      j['notes'] as String? ?? '',
+      j['apk'] == null ? null : Uri.parse(j['apk'] as String),
+      (j['size'] as num? ?? 0).round(),
+      j['sha256'] as String?,
+      j['page'] as String? ?? '',
+    );
+  }
 }
 
 /// Compares versions like 1.10.0 and 1.9.2.
@@ -49,8 +70,19 @@ class Updates extends ChangeNotifier {
   UpdateState state = UpdateState.idle;
   Release? release;
   double progress = 0;
+
+  /// It has no connection. Android goes on by itself when there is one.
+  bool waiting = false;
   String? error;
   String? _file;
+
+  /// The user asked for it, so it is installed as soon as it can be.
+  bool _wanted = false;
+  bool _looking = false;
+  Timer? _timer;
+  int _asks = 0;
+
+  bool get under => state == UpdateState.downloading || state == UpdateState.ready;
 
   void _set(UpdateState s, [String? e]) {
     state = s;
@@ -59,7 +91,10 @@ class Updates extends ChangeNotifier {
   }
 
   Future<void> check({bool quiet = false}) async {
-    if (kIsWeb || play || state == UpdateState.downloading) return;
+    if (kIsWeb || play) return;
+    await look();
+    if (state == UpdateState.downloading) return;
+    final before = state;
     if (!quiet) _set(UpdateState.checking);
     try {
       final r = await _http
@@ -73,12 +108,14 @@ class Updates extends ChangeNotifier {
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, Object?>;
       final found = readRelease(j);
       if (compareVersions(found.version, version) <= 0) return _set(UpdateState.none);
+      final same = release?.version == found.version;
       release = found;
-      _set(_file != null && _file!.contains(found.version) ? UpdateState.ready : UpdateState.available);
+      if (!same) _file = null;
+      _set(before == UpdateState.ready && same ? UpdateState.ready : UpdateState.available);
     } on Object catch (e) {
       debugPrint('$e');
       quiet
-          ? _set(UpdateState.idle)
+          ? _set(before)
           : _set(UpdateState.failed, tr('GitHub could not be reached. Try again when you are online.'));
     }
   }
@@ -101,7 +138,79 @@ class Updates extends ChangeNotifier {
     );
   }
 
-  /// Downloads the new version, checks that it arrived whole, and hands it to Android.
+  /// Sees how far Android is with the new version. It may have gone on, or been done, while Lemad was closed.
+  Future<void> look() async {
+    if (!Native.android || play || _looking) return;
+    _looking = true;
+    try {
+      final f = await Native.instance.fetched();
+      if (f == null) {
+        _file = null;
+        if (under) _set(release == null ? UpdateState.idle : UpdateState.available);
+        return;
+      }
+      final r = Release.fromJson(f.about);
+      // It was installed, or something newer is known by now.
+      if (compareVersions(r.version, version) <= 0 ||
+          (release != null &&
+              const {'done', 'failed'}.contains(f.state) &&
+              compareVersions(r.version, release!.version) < 0)) {
+        _file = null;
+        await Native.instance.unfetch();
+        if (under) _set(UpdateState.idle);
+        return;
+      }
+      release = r;
+      switch (f.state) {
+        case 'asked' || 'running' || 'waiting':
+          final all = f.total > 0 ? f.total : r.size;
+          progress = all == 0 ? 0 : (f.got / all).clamp(0, 1);
+          // Android begins within a moment, unless there is no connection.
+          _asks = f.state == 'asked' ? _asks + 1 : 0;
+          waiting = f.state == 'waiting' || _asks > 8;
+          _set(UpdateState.downloading);
+          _follow();
+          return;
+        case 'done':
+          if (_file != f.path) {
+            if (!await _whole(f.path, r)) {
+              _file = null;
+              await Native.instance.unfetch();
+              _set(UpdateState.failed, tr('The download arrived damaged. Try again.'));
+              break;
+            }
+            _file = f.path;
+          }
+          if (state != UpdateState.ready) _set(UpdateState.ready);
+          if (_wanted) unawaited(_hand());
+        default:
+          await Native.instance.unfetch();
+          _set(UpdateState.failed, tr('The download stopped. Try again when you are online.'));
+      }
+      _timer?.cancel();
+      _timer = null;
+    } on Object catch (e) {
+      debugPrint('$e');
+    } finally {
+      _looking = false;
+    }
+  }
+
+  void _follow() => _timer ??= Timer.periodic(const Duration(milliseconds: 700), (_) => unawaited(look()));
+
+  static Future<bool> _whole(String path, Release r) async {
+    final sum = _Sum();
+    final hash = sha256.startChunkedConversion(sum);
+    var got = 0;
+    await for (final part in files.read(path)) {
+      hash.add(part);
+      got += part.length;
+    }
+    hash.close();
+    return (r.size == 0 || got == r.size) && (r.sha256 == null || '${sum.value}' == r.sha256);
+  }
+
+  /// Gets the new version, and hands it to Android once it is there.
   Future<void> install() async {
     final r = release;
     if (play || r == null || state == UpdateState.downloading) return;
@@ -109,51 +218,75 @@ class Updates extends ChangeNotifier {
       await Native.instance.open(r.page);
       return;
     }
+    _wanted = true;
+    if (_file != null) return _hand();
     try {
-      if (_file == null || !_file!.contains(r.version)) {
-        progress = 0;
-        _set(UpdateState.downloading);
-        final answer = await _http.send(http.Request('GET', r.apk!)).timeout(const Duration(seconds: 30));
-        if (answer.statusCode != 200) throw http.ClientException('GitHub answered ${answer.statusCode}');
-        final out = await files.create('lemad-${r.version}.apk');
-        final sum = _Sum();
-        final hash = sha256.startChunkedConversion(sum);
-        var got = 0;
-        await for (final part in answer.stream.timeout(const Duration(seconds: 60))) {
-          await out.add(part);
-          hash.add(part);
-          got += part.length;
-          final p = r.size == 0 ? 0.0 : got / r.size;
-          if (p - progress > .01) {
-            progress = p;
-            notifyListeners();
-          }
-        }
-        hash.close();
-        await out.close();
-        if ((r.size > 0 && got != r.size) || (r.sha256 != null && '${sum.value}' != r.sha256)) {
-          await out.delete();
-          throw FormatException(tr('The download is damaged.'));
-        }
-        _file = out.path;
-      }
-      _set(UpdateState.ready);
-      if (!await Native.instance.canInstall()) {
-        await Native.instance.askInstall();
-        return;
-      }
-      await Native.instance.install(_file!);
-    } on PlatformException catch (e) {
-      _set(UpdateState.failed, tr('Android did not take the update: {0}', [e.message]));
+      progress = 0;
+      waiting = false;
+      _set(UpdateState.downloading);
+      await Native.instance.fetch(
+        url: '${r.apk}',
+        name: 'lemad-${r.version}.apk',
+        title: tr('Lemad {0}', [r.version]),
+        about: r.toJson(),
+      );
+      _follow();
+      await look();
     } on Object catch (e) {
       debugPrint('$e');
-      _set(
-        UpdateState.failed,
-        e is FormatException
-            ? tr('The download arrived damaged. Try again.')
-            : tr('The download stopped. Try again when you are online.'),
-      );
+      _set(UpdateState.failed, tr('The download stopped. Try again when you are online.'));
     }
+  }
+
+  /// Stops the download and forgets what is there of it.
+  Future<void> cancel() async {
+    _wanted = false;
+    _timer?.cancel();
+    _timer = null;
+    _file = null;
+    await Native.instance.unfetch();
+    _set(release == null ? UpdateState.idle : UpdateState.available);
+  }
+
+  bool _asked = false;
+  Future<void> _hand() async {
+    try {
+      if (!await Native.instance.canInstall()) {
+        // Once. When the user is back from there, it goes on, or waits to be asked again.
+        _wanted = !_asked;
+        if (!_asked) {
+          _asked = true;
+          await Native.instance.askInstall();
+        } else {
+          _asked = false;
+        }
+        return;
+      }
+      _wanted = _asked = false;
+      handing = true;
+      notifyListeners();
+      await Native.instance.install(_file!);
+    } on PlatformException catch (e) {
+      _wanted = _asked = false;
+      installed(e.message);
+    }
+  }
+
+  /// Android has the file, and may ask the user.
+  bool handing = false;
+
+  /// It is still the old version: why, or null if the user called it off.
+  void installed(String? problem) {
+    handing = false;
+    problem == null
+        ? notifyListeners()
+        : _set(UpdateState.failed, tr('Android did not take the update: {0}', [problem]));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   /// What is done once a day when there is a connection. Nothing waits for it.

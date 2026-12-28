@@ -19,9 +19,9 @@ import 'fees.dart';
 import 'home.dart';
 import 'insights.dart';
 import 'lock.dart';
-import 'manage/about.dart';
+import 'manage/updates.dart';
 import 'manage/appearance.dart';
-import 'manage/categories.dart';
+import 'manage/budgets.dart';
 import 'manage/extractors.dart';
 import 'manage/manage.dart';
 import 'manage/messages.dart';
@@ -56,6 +56,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     unawaited(_speak());
     Native.instance
       ..onArrived = _m.takeArrived
+      ..onInstalled = widget.updates.installed
       ..onWork = ((task) => task == 'upkeep' ? widget.updates.upkeep(_m) : _m.work(task))
       ..onOpened = _open;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -103,6 +104,7 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
 
   Future<void> _resume() async {
     if (!_m.settings.onboarded) return;
+    unawaited(widget.updates.look());
     await _m.takeActs();
     await _m.takeArrived();
     await _m.catchUp();

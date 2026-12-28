@@ -1,6 +1,7 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,35 @@ void main() {
     expect(m.total, 623850);
     final t = m.ledger.txns.firstWhere((t) => !t.incoming);
     expect((t.p.amount, t.fees, t.verified), (100000, 1150, true));
+  });
+
+  test('a removed message stays away, until it is brought back', () async {
+    final store = MemoryStore();
+    final a = await fresh(store);
+    await a.ingest([cbe(credit), cbe(debit)]);
+    final gone = a.messages.values.firstWhere((m) => m.body == credit);
+    await a.removeMessages([gone]);
+    expect((a.messages.length, a.removed), (1, 1));
+    expect(await a.ingest([cbe(credit), cbe(debit)]), isEmpty);
+
+    // Also after a restart, and in a backup, which says nothing of what was in it.
+    final b = await fresh(store);
+    expect(await b.ingest([cbe(credit)]), isEmpty);
+    final text = await b.backup();
+    expect(text, isNot(contains('Hana')));
+    final c = await fresh();
+    await c.restore(text);
+    expect(await c.ingest([cbe(credit)]), isEmpty);
+    // The same words weeks later are another message.
+    expect(await c.ingest([cbe(credit, now.add(const Duration(days: 20)))]), hasLength(1));
+
+    await b.putBack([gone]);
+    expect((b.messages.length, b.removed), (2, 0));
+    expect((await fresh(store)).messages, hasLength(2));
+    await b.removeMessages([gone]);
+    await b.bringBack();
+    expect(b.removed, 0);
+    expect(await b.ingest([cbe(credit)]), hasLength(1));
   });
 
   test('accounts stay as the user made them', () async {
@@ -330,6 +360,58 @@ void main() {
       await m.save((s) => s.onboarded = true);
       return m;
     }
+
+    test('a new version goes on where it was', () async {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/lemad.apk')..writeAsStringSync('app');
+      final r = Release(
+        '9.0.0',
+        '- New: yes',
+        Uri.parse('https://example.com/a.apk'),
+        3,
+        '${sha256.convert(utf8.encode('app'))}',
+        '',
+      );
+      Map<String, Object?> at(String state, int got) => {
+        'state': state,
+        'about': r.toJson(),
+        'path': file.path,
+        'got': got,
+        'total': 3,
+      };
+      int count(String method) => calls.where((c) => c.method == method).length;
+
+      // Lemad was closed while Android went on.
+      answers['fetched'] = at('running', 1);
+      final u = Updates();
+      addTearDown(u.dispose);
+      await u.look();
+      expect((u.state, u.release!.version, (u.progress * 3).round()), (UpdateState.downloading, '9.0.0', 1));
+      await u.install();
+      expect(count('fetch'), 0);
+      answers['fetched'] = at('done', 3);
+      await u.look();
+      expect(u.state, UpdateState.ready);
+      // It was not asked for in this run, so nothing pops up.
+      expect(count('install'), 0);
+      answers['canInstall'] = false;
+      await u.install();
+      expect((count('askInstall'), count('install')), (1, 0));
+      answers['canInstall'] = true;
+      await u.look();
+      await pumpEventQueue();
+      expect((count('install'), count('fetch')), (1, 0));
+
+      // One that was changed on the way is not installed.
+      file.writeAsStringSync('bad');
+      final v = Updates();
+      addTearDown(v.dispose);
+      await v.look();
+      expect((v.state, count('unfetch')), (UpdateState.failed, 1));
+      await pumpEventQueue();
+      expect(count('install'), 1);
+    });
 
     test('a message that arrives is told, with what can be done', () async {
       final m = await ready();

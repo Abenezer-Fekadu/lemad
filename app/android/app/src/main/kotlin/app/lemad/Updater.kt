@@ -44,14 +44,15 @@ class UpdateReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 // In the background nothing may be opened: the notification leads to the app, which asks again.
-                if (Native.ui == null) {
+                if (!Native.shown) {
                     Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to context.getString(R.string.update_ready), "body" to context.getString(R.string.update_ready_about), "payload" to "update"))
                 } else {
                     context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {}
-            else -> Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to context.getString(R.string.update_failed), "body" to (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.no_reason)), "payload" to "update"))
+            PackageInstaller.STATUS_SUCCESS -> {}
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Native.ui?.installed(null)
+            else -> if (Native.shown && Native.ui != null) Native.ui?.installed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.no_reason)) else Notifier.show(context, mapOf("id" to 3, "channel" to "updates", "title" to context.getString(R.string.update_failed), "body" to (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.no_reason)), "payload" to "update"))
         }
     }
 }

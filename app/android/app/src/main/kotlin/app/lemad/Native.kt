@@ -36,6 +36,11 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         if (ready) channel.invokeMethod("opened", p) else payload = p
     }
 
+    /** Android is through with a new version: null if it was called off, or else why it was not taken. */
+    fun installed(problem: String?) {
+        if (ready) channel.invokeMethod("installed", problem)
+    }
+
     /** True if the Dart side is there to do [task]. It says so by [done] when it is through. */
     fun work(task: String, done: () -> Unit): Boolean {
         if (!ready) return false
@@ -142,6 +147,12 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             "canInstall" -> result.success(!BuildConfig.PLAY && context.packageManager.canRequestPackageInstalls())
             "askInstall" -> start(result, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null)))
             "install" -> if (BuildConfig.PLAY) result.notImplemented() else later(result) { Updater.install(context, call.arguments as String) }
+            "fetch" -> if (BuildConfig.PLAY) result.notImplemented() else later(result) {
+                Fetch.start(context, call.argument("url")!!, call.argument("name")!!, call.argument("title")!!, call.argument("about")!!)
+                true
+            }
+            "fetched" -> later(result) { Fetch.look(context) }
+            "unfetch" -> later(result) { Fetch.drop(context) }
             "sdk" -> result.success(Build.VERSION.SDK_INT)
             "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null))
             "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
@@ -172,6 +183,9 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         private val io = Executors.newSingleThreadExecutor()
 
         /** The app on the screen, if it runs. */
+        /** Whether someone looks at the app. Behind other apps, nothing may be opened. */
+        @Volatile var shown = false
+
         var ui: Native? = null
     }
 }

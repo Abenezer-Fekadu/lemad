@@ -86,6 +86,14 @@ class MonthReport {
       month.has(now) ? daysBetween(month.start, now) + 1 : (now.isBefore(month.start) ? 0 : month.days);
 }
 
+/// What a month will have cost, [days] into it. What was still to come at this point of the month [before] says more
+/// than an average, as rent is paid once.
+int expectedSpending(MonthReport now, MonthReport before, int days) {
+  final spent = now.totals.spent;
+  final past = [for (final d in before.byDay.take(days)) d.spent].fold(0, (a, b) => a + b);
+  return spent + (past > 0 ? before.totals.spent - past : spent ~/ days * (now.month.days - days));
+}
+
 /// Something worth knowing, in words. [mood] is above zero if it is good.
 class Note {
   const Note(this.icon, this.text, [this.mood = 0]);
@@ -138,12 +146,13 @@ List<Note> describe(
     );
   }
   if (current && days >= 5 && days < now.month.days) {
-    // What was still to come at this point last month says more than an average, as rent is paid once.
-    final rest = past > 0 ? before.totals.spent - past : t.spent ~/ days * (now.month.days - days);
     out.add(
       Note(
         'forecast',
-        tr('If the rest goes as usual, {0} ends at about {1}.', [now.month.name, money(t.spent + rest)]),
+        tr('If the rest goes as usual, {0} ends at about {1}.', [
+          now.month.name,
+          money(expectedSpending(now, before, days)),
+        ]),
       ),
     );
   }

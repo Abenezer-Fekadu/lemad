@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../../data/model.dart';
-import '../home.dart' show BudgetBar;
 import '../icons.dart';
 import '../parts.dart';
 import '../txns.dart' show readAmount;
@@ -376,90 +375,6 @@ class RulesPage extends StatelessWidget {
                 ),
               ),
           ]),
-      ],
-    );
-  }
-}
-
-class BudgetsPage extends StatelessWidget {
-  const BudgetsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final m = context.model, r = m.report(m.thisMonth);
-    final by = {for (final s in r.categories(Side.expense)) s.of.id: s.amount};
-    final all = m.categories.where((c) => c.side == Side.expense && !c.hidden).toList();
-    final pace = r.daysSoFar(m.now) / r.month.days;
-    Future<int?> amount(String title, int? now) async {
-      final s = await context.ask(
-        title,
-        value: now == null ? '' : '${now ~/ 100}',
-        hint: tr('Amount for a month'),
-        keyboard: TextInputType.number,
-      );
-      return s == null ? null : readAmount(s.isEmpty ? '0' : s);
-    }
-
-    Future<void> set(Category c) async {
-      final v = await amount(tr('Budget for {0}', [c.label]), c.budget);
-      if (v != null) await m.putCategory(v == 0 ? c.copyWith(noBudget: true) : c.copyWith(budget: v));
-    }
-
-    Future<void> setAll() async {
-      final v = await amount(tr('Budget for everything'), m.settings.budget);
-      if (v != null) await m.save((s) => s.budget = v == 0 ? null : v);
-    }
-
-    final with_ = all.where((c) => c.budget != null).toList(), without = all.where((c) => c.budget == null).toList();
-    return Page2(
-      title: tr('Budgets'),
-      lead: tr(
-        'The mark on each bar is how much of {0} has passed. You are told at 80% and when a budget is used up.',
-        [m.thisMonth.name],
-      ),
-      children: [
-        Panel(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: m.settings.budget == null
-              ? Line(icon: Icons.track_changes_rounded, title: tr('Budget for everything'), last: true, onTap: setAll)
-              : BudgetBar(
-                  name: tr('All spending'),
-                  spent: r.totals.spent,
-                  budget: m.settings.budget!,
-                  pace: pace,
-                  onTap: setAll,
-                ),
-        ),
-        if (with_.isNotEmpty) ...[
-          Head(tr('By category')),
-          Panel(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Column(
-              children: [
-                for (final c in with_)
-                  BudgetBar(
-                    name: c.label,
-                    leading: CategoryBadge(c, size: 36),
-                    spent: by[c.id] ?? 0,
-                    budget: c.budget!,
-                    pace: pace,
-                    onTap: () => set(c),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        Head(tr('Without a budget')),
-        Lines([
-          for (final c in without)
-            Line(
-              leading: CategoryBadge(c, size: 36),
-              title: c.label,
-              value: by[c.id] == null ? null : m.money(by[c.id]!, cents: false),
-              last: c == without.last,
-              onTap: () => set(c),
-            ),
-        ]),
       ],
     );
   }
