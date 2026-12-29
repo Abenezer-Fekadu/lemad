@@ -526,7 +526,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Yes, paid'));
     await t.pumpAndSettle();
-    expect(o.groups[id]!.open.first.back, isTrue);
+    expect(o.groups[id]!.open.where((c) => c.back), hasLength(1));
     // The same link once more does not open the page twice.
     takeCode(at(), copied!);
     await t.pumpAndSettle();
