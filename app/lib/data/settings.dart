@@ -39,9 +39,6 @@ class Settings {
     textSize = (j['textSize'] as num?)?.toDouble() ?? textSize;
     bar = j['bar'] as String? ?? bar;
     shareName = j['shareName'] as String?;
-    shareId = j['shareId'] as String?;
-    shareBudget = (j['shareBudget'] as num?)?.round();
-    shareCategories = (j['shareCategories'] as List?)?.cast<String>();
     budget = (j['budget'] as num?)?.round();
     final cards = (j['cards'] as List?)?.cast<String>();
     if (cards != null) {
@@ -93,10 +90,8 @@ class Settings {
   String font = 'lemad', bar = 'glass';
   double textSize = 1;
 
-  /// The budget that is kept with others: who this is, how much for a month, and which categories count. Null is all.
-  String? shareName, shareId;
-  int? shareBudget;
-  List<String>? shareCategories;
+  /// What the others in a group see.
+  String? shareName;
   List<String> cards = [...allCards];
 
   bool get locked => pin != null;
@@ -135,9 +130,6 @@ class Settings {
     'textSize': textSize,
     'bar': bar,
     if (shareName != null) 'shareName': shareName,
-    if (shareId != null) 'shareId': shareId,
-    if (shareBudget != null) 'shareBudget': shareBudget,
-    if (shareCategories != null) 'shareCategories': shareCategories,
     'cards': cards,
     'knownCards': allCards,
   };

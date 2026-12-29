@@ -19,7 +19,7 @@ import 'manage/budgets.dart';
 import 'manage/data.dart';
 import 'manage/goals.dart';
 import 'manage/messages.dart';
-import 'manage/together.dart';
+import 'manage/groups.dart';
 import 'parts.dart';
 import 'theme.dart';
 import 'txns.dart';
@@ -308,7 +308,7 @@ class _Quick extends StatelessWidget {
           one(Icons.calendar_month_rounded, tr('Calendar'), const CalendarPage()),
           one(Icons.percent_rounded, tr('Fees'), const FeesPage()),
           one(Icons.verified_rounded, tr('Check'), const CheckPage()),
-          one(Icons.group_rounded, tr('Together'), const TogetherPage()),
+          one(Icons.group_rounded, tr('Groups'), const GroupsPage()),
         ],
       ),
     );

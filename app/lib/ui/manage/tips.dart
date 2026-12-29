@@ -15,7 +15,7 @@ import 'categories.dart';
 import 'messages.dart';
 import 'publish.dart';
 import 'restart.dart';
-import 'together.dart';
+import 'groups.dart';
 import 'vault.dart';
 
 /// What one would not find by looking.
@@ -165,9 +165,9 @@ class TipsPage extends StatelessWidget {
         tip(
           Icons.group_rounded,
           2,
-          tr('A budget for two'),
-          tr('Share what you spend by category, without names or accounts, and see it together.'),
-          const TogetherPage(),
+          tr('Split a dinner'),
+          tr('Make a group, choose the payments that belong in it, and send the link. Lemad works out who owes whom.'),
+          const GroupsPage(),
         ),
         tip(
           Icons.calendar_month_rounded,

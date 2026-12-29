@@ -11,6 +11,7 @@ sdk=${FLUTTER_DIR:-$HOME/flutter-$flutter}
 git config --global --add safe.directory "$sdk"
 export PATH="$sdk/bin:$PATH" CI=true
 
+bash tool/ocr.sh
 cd app
 flutter build web --release --no-web-resources-cdn \
   --dart-define=LEMAD_VERSION="$version" \

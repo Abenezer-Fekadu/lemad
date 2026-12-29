@@ -39,12 +39,12 @@ WHAT YOU SEE
 • Transfers between your own accounts, which count as neither income nor spending
 
 WHAT YOU CAN DO
-• Check a payment: did it go through, fail or come back?
+• Check a payment by its reference or a picture of the receipt: did it go through, fail or come back?
 • Set budgets, and hear from Lemad before one runs out
 • See your bills before they are due, and save for your goals
 • Be told when a payment is unusual: much larger, paid twice, or with a new fee
 • Split a payment over several categories
-• Share a budget with your partner, family or friends, without names or messages
+• Split costs or share a budget with family or friends: only the payments you choose, without an account
 • Search by name, amount, reference, account or category
 • Make your own categories, add notes, and enter cash
 • Teach Lemad a message it read wrongly by tapping its words

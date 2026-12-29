@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../platform/native.dart';
+import 'groups.dart';
 import 'pin.dart';
 import 'plan.dart';
 import 'sealed.dart';
 import 'settings.dart';
-import 'together.dart';
 import 'store.dart';
 import 'store_memory.dart';
 
@@ -218,12 +218,20 @@ class AppModel extends ChangeNotifier {
   Future<void> load() async {
     final meta = await _store.all(C.meta);
     settings = Settings(meta['settings']);
-    people = [];
-    for (final p in (meta['people']?['all'] as List?) ?? const []) {
+    groups = {};
+    for (final g in (meta['groups']?['all'] as List?) ?? const []) {
       try {
-        people.add(Person.fromJson((p as Map).cast()));
+        final x = Group.fromJson((g as Map).cast());
+        groups[x.id] = x;
       } on Object {
         // One that cannot be read is left out.
+      }
+    }
+    if (meta['groups'] == null) {
+      try {
+        if (Group.before(meta['people'], meta['settings'] ?? const {}) case final g?) groups[g.id] = g;
+      } on Object {
+        // Then there is none.
       }
     }
     plan = Plan(meta['plan']);
@@ -1344,37 +1352,127 @@ class AppModel extends ChangeNotifier {
 
   List<Checked> check(String query) => checkPayment(query, ledger.txns, failures);
 
-  // ---- a budget with others
+  // ---- groups
 
-  List<Person> people = [];
+  Map<String, Group> groups = {};
 
-  bool shares(Category c) => settings.shareCategories?.contains(c.id) ?? true;
+  Future<void> putGroup(Group g) => _putGroups({...groups, g.id: g});
+  Future<void> leaveGroup(String id) => _putGroups({...groups}..remove(id));
 
-  /// What this phone tells the others.
-  Person get myself =>
-      Person.of(ledger.txns, id: settings.shareId ?? '', name: settings.shareName ?? '', now: now, shares: shares);
-
-  Future<void> putPerson(Person p) async {
-    if (p.id == settings.shareId) {
-      throw FormatException(tr('This is your own code. Send it to the others, and take theirs in here.'));
-    }
-    final old = people.where((x) => x.id == p.id).firstOrNull;
-    if (old != null && old.sent.isAfter(p.sent)) {
-      throw FormatException(tr('You already have something newer from {0}.', [old.name]));
-    }
-    await _putPeople([...people.where((x) => x.id != p.id), p]);
-  }
-
-  Future<void> removePerson(Person p) => _putPeople(people.where((x) => x.id != p.id).toList());
-
-  Future<void> _putPeople(List<Person> l) async {
-    people = l..sort((a, b) => a.name.compareTo(b.name));
+  Future<void> _putGroups(Map<String, Group> l) async {
+    groups = l;
     await _store.put(C.meta, {
-      'people': {
-        'all': [for (final p in people) p.toJson()],
+      'groups': {
+        'all': [for (final g in groups.values) g.toJson()],
       },
     });
     notifyListeners();
+  }
+
+  Future<Group> newGroup({
+    required GroupKind kind,
+    required String name,
+    required String icon,
+    required String myName,
+    List<String> others = const [],
+    int? budget,
+  }) async {
+    final me = Group.newId(), at = Group.after(now, null);
+    final g = Group(
+      id: Group.newId(),
+      kind: kind,
+      name: name,
+      icon: icon,
+      at: at,
+      budget: budget,
+      me: me,
+      looked: DateTime(now.year, now.month),
+      members: {
+        me: Member(me, myName, at, here: true),
+        for (final o in others.map((o) => o.trim()).where((o) => o.isNotEmpty))
+          for (final id in [Group.newId()]) id: Member(id, o, at),
+      },
+    );
+    if (settings.shareName == null) await save((s) => s.shareName = myName);
+    await putGroup(g);
+    return g;
+  }
+
+  /// Takes in what someone sent for a group that is here. Returns how many payments are new or changed.
+  Future<int> takeGroup(Group o) async {
+    final g = groups[o.id]!, n = g.news(o);
+    await putGroup(g.merge(o));
+    return n;
+  }
+
+  /// Becomes part of a group that someone sent, as one of those who are named in it or as someone new.
+  Future<Group> joinGroup(Group o, {String? as, String? name}) async {
+    final me = as ?? Group.newId(), old = o.members[me];
+    final g = o.copyWith(
+      me: me,
+      looked: DateTime(now.year, now.month),
+      members: {
+        ...o.members,
+        me: old == null ? Member(me, name!, Group.after(now, null), here: true) : old.copyWith(here: true),
+      },
+    );
+    if (settings.shareName == null) await save((s) => s.shareName = g.members[me]!.name);
+    // What this person did before, on another phone, was sent then.
+    await putGroup(g.copyWith(told: g.last));
+    return groups[o.id]!;
+  }
+
+  Future<void> tellGroup(Group g) => putGroup(g.copyWith(told: g.last, whole: false, sent: now));
+
+  /// Puts chosen payments into a group. Of each only its name, category, day and sum are told.
+  Future<void> shareTxns(Group g, Iterable<Txn> l, {List<String>? among}) async {
+    final links = {...g.links}, add = <Shared>[];
+    for (final t in l) {
+      if (isShared(g, t)) continue;
+      final id = links[t.id] = Group.newId();
+      add.add(
+        Shared(
+          id: id,
+          title: t.title,
+          amount: t.spent > 0 ? t.spent : t.p.total,
+          date: DateTime(t.date.year, t.date.month, t.date.day),
+          by: g.me,
+          among: g.splits ? among ?? [for (final m in g.people) m.id] : const [],
+          category: t.category.name,
+          icon: t.category.icon,
+          color: t.category.color,
+          at: now,
+        ),
+      );
+    }
+    await putGroup(g.put(add, now).copyWith(links: links, looked: now));
+  }
+
+  bool isShared(Group g, Txn t) => switch (g.items[g.links[t.id]]) {
+    final x? => !x.gone,
+    _ => false,
+  };
+
+  /// What can be put into a group, the newest first.
+  List<Txn> shareable(Group g) => [
+    for (final t in ledger.txns)
+      if (!t.incoming && !t.own && t.p.amount > 0 && !isShared(g, t)) t,
+  ];
+
+  /// Later payments like the ones that were put in before: of the same name.
+  List<Txn> alike(Group g) {
+    final since = g.looked;
+    if (since == null) return const [];
+    final names = {
+      for (final x in g.open)
+        if (x.by == g.me && !x.back) nameKey(x.title),
+    };
+    return names.isEmpty
+        ? const []
+        : [
+            for (final t in shareable(g))
+              if (t.date.isAfter(since) && t.counts && names.contains(nameKey(t.title))) t,
+          ];
   }
 
   // ---- the lock
@@ -1594,6 +1692,43 @@ class AppModel extends ChangeNotifier {
         moves: [(DateTime(now.year, now.month - 6, 2), 1500000), (DateTime(now.year, now.month - 1, 2), 1600000)],
       );
     await ingest(sampleMessages(now), source: 'demo');
+    final day = DateTime(now.year, now.month, now.day);
+    const me = 'demo-me', hana = 'demo-hana', dawit = 'demo-dawit';
+    Shared one(String title, int amount, int ago, String by, String category) {
+      final c = categories.firstWhere((c) => c.id == category);
+      return Shared(
+        id: 'demo-$title',
+        title: title,
+        amount: amount,
+        date: day.subtract(Duration(days: ago)),
+        by: by,
+        among: const [me, hana, dawit],
+        category: c.name,
+        icon: c.icon,
+        color: c.color,
+        at: now,
+      );
+    }
+
+    await putGroup(
+      Group(
+        id: 'demo',
+        kind: GroupKind.costs,
+        name: tr('Weekend in Hawassa'),
+        icon: 'travel',
+        at: day,
+        me: me,
+        members: {
+          me: Member(me, 'Sara', day, here: true),
+          hana: Member(hana, 'Hana', day, here: true),
+          dawit: Member(dawit, 'Dawit', day),
+        },
+      ).put([
+        one('Lewi Resort', 630000, 6, hana, 'travel'),
+        one('Total Energies', 180000, 7, me, 'fuel'),
+        one('Fish at the lake', 96000, 5, dawit, 'food'),
+      ], now),
+    );
   }
 
   Store? _real;

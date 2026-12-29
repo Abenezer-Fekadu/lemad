@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.lemad",
+      "sha256_cert_fingerprints": [
+        "08:27:F9:D3:E5:FC:B2:3B:40:FA:37:D8:E8:13:C0:C5:29:B2:2B:B4:41:6A:D0:2F:58:36:A5:AD:1A:7A:6F:10"
+      ]
+    }
+  }
+]

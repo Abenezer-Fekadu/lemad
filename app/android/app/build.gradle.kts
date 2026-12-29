@@ -88,4 +88,7 @@ if (play) tasks.configureEach {
 dependencies {
     implementation("androidx.work:work-runtime:2.10.5")
     implementation("androidx.core:core:1.17.0")
+    // Reads the text of a picture, with what it needs for that in the app itself.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.zxing:core:3.5.3")
 }

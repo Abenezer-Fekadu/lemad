@@ -13,6 +13,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>To read a receipt that you want to check. The picture stays on your iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>To unlock Lemad.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

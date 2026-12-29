@@ -11,3 +11,4 @@ key.properties
 coverage/
 .DS_Store
 test/_*.dart
+app/web/ocr/

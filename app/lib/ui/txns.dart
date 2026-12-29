@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide Flow;
 import 'package:lemad_engine/lemad_engine.dart';
 
 import '../data/model.dart';
+import 'manage/groups.dart';
 import 'manage/messages.dart';
 import 'manage/categories.dart';
 import 'check.dart';
@@ -295,6 +296,19 @@ class _TxnSheet extends StatelessWidget {
                           ].join(', '),
                     icon: Icons.call_split_rounded,
                     onTap: () => splitTxn(context, t),
+                  ),
+                if (!t.incoming && !t.own && t.p.amount > 0 && m.groups.isNotEmpty)
+                  Line(
+                    title: tr('Group'),
+                    text: switch ([
+                      for (final g in m.groups.values)
+                        if (m.isShared(g, t)) g.name,
+                    ].join(', ')) {
+                      '' => null,
+                      final s => s,
+                    },
+                    icon: Icons.group_rounded,
+                    onTap: () => shareOne(context, t),
                   ),
                 Line(
                   title: tr('Note'),
