@@ -6,7 +6,15 @@ Drafts for the forms under Policy and programs, App content. Whoever sends them 
 
 Not all of the app can be seen without a bank's messages, so choose "All or some functionality is restricted" and add:
 
-> No account or password is needed. On the first screen, tap "Look around first". The app opens with made-up messages, and every page can be used. To see real messages being read, tap Start, allow SMS, and send the test phone a message, or paste one under Manage, Your data.
+> No login needed. To see everything with sample data, tap "Look around first" on the first screen.
+>
+> To test the SMS permission: tap Start, read the disclosure, tap "Allow reading messages" and allow SMS. Bank SMS on the phone are then listed. SMS from personal phone numbers are skipped by design, so a text from a normal phone will not appear.
+>
+> Without bank SMS: open Manage > Your data > Paste messages and paste the sample bank message. The transaction appears in Activity.
+
+The sample bank message, if there is room for it:
+
+> Dear Abebe You have paid ETB 290.00 to Feres Transport(70011) on 29/12/2026 07:48:25. Your transaction number is DNKS1SRR25. Your current balance is ETB 827.22. Thank you for using telebirr
 
 ## Ads
 
@@ -44,9 +52,9 @@ No to all three.
 This is the one that is looked at closely. The app uses `READ_SMS` and `RECEIVE_SMS`. It is not the default SMS app.
 
 - Core functionality: **SMS-based money management**
-- Describe the core functionality:
+- Describe the core functionality (at most 500 characters):
 
-> Lemad is a personal finance app that tracks spending, income, balances and bank fees from the SMS messages of banks and mobile wallets. In Ethiopia these messages are the only record of a transaction that customers can reach on the phone, as banks offer no interface for apps. READ_SMS finds the transactions that are already on the phone. RECEIVE_SMS records a new transaction, and warns about a budget, as soon as the bank's message arrives, also when the app is closed. Without these permissions the main purpose of the app is lost. All messages are worked on on the device. None is sent off it, and messages from people are passed over and not kept. Before Android asks, the app says what is read, what for, and where it stays.
+> Lemad is a money manager that tracks spending, income, balances and bank fees from the SMS of banks and mobile wallets. In Ethiopia banks offer apps no other way to get transactions. READ_SMS finds those already on the phone. RECEIVE_SMS records new ones and gives budget alerts when a bank SMS arrives, even if the app is closed. Without them its main purpose is lost. SMS are processed only on the device and never sent off it. Personal SMS are skipped. The app explains this before asking.
 
 - Is there another way without the permission? There is no other automatic one. People may paste messages by hand.
 - Video: a link to a recording, see below.
