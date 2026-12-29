@@ -21,14 +21,57 @@ String? receiptOf(String body) {
 
 /// Did it go through? Goes by what the banks wrote, not by what someone shows.
 class CheckPage extends StatefulWidget {
-  const CheckPage({super.key});
+  const CheckPage({super.key, this.text, this.picture});
+
+  /// What to look for, if it was shared from another app.
+  final String? text;
+
+  /// Where a picture is to be read from at once: see [Native.readPicture].
+  final String? picture;
   @override
   State<CheckPage> createState() => _CheckPageState();
 }
 
 class _CheckPageState extends State<CheckPage> {
-  final _field = TextEditingController();
+  late final _field = TextEditingController(text: widget.text);
   String _list = 'failed';
+  PictureText? _read;
+  bool _busy = false;
+  int _turn = 0;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.picture case final from?) WidgetsBinding.instance.addPostFrameCallback((_) => _picture(from));
+  }
+
+  Future<void> _picture(String from) async {
+    final m = context.still, turn = ++_turn;
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    PictureText? r;
+    String? problem;
+    try {
+      r = await Native.instance.readPicture(from);
+      if (r != null) await m.catchUp();
+    } on Object {
+      problem = tr('The picture could not be read. Try another one, or write the reference above.');
+    }
+    // Only the last one that was chosen counts.
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      _busy = false;
+      _problem = problem;
+      // Nothing was chosen: what is there stays.
+      if (r != null) {
+        _read = r;
+        _field.clear();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -60,7 +103,7 @@ class _CheckPageState extends State<CheckPage> {
           controller: _field,
           minLines: 1,
           maxLines: 5,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _read = null),
           decoration: InputDecoration(
             hintText: tr('Reference, amount or receipt'),
             prefixIcon: Padding(
@@ -73,11 +116,76 @@ class _CheckPageState extends State<CheckPage> {
               onPressed: () async {
                 if (q.isNotEmpty) return setState(_field.clear);
                 final t = await Clipboard.getData(Clipboard.kTextPlain);
-                if (mounted && t?.text != null) setState(() => _field.text = t!.text!);
+                if (mounted && t?.text != null) {
+                  setState(() {
+                    _read = null;
+                    _field.text = t!.text!;
+                  });
+                }
               },
             ),
           ),
         ),
+        if (Native.hasPictures)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              spacing: 10,
+              children: [
+                if (Native.android || Native.ios)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      onPressed: () => _picture('camera'),
+                      icon: const Icon(Icons.photo_camera_rounded, size: 19),
+                      label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Take a photo'), maxLines: 1)),
+                    ),
+                  ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    onPressed: () => _picture('gallery'),
+                    icon: const Icon(Icons.image_rounded, size: 19),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Choose a picture'), maxLines: 1)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Panel(
+              child: Row(
+                children: [
+                  const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Text(tr('Reading the picture on your device…'), style: context.text.bodyMedium)),
+                ],
+              ),
+            ),
+          )
+        else if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: _Card(
+              icon: Icons.image_not_supported_rounded,
+              color: h.palette[3],
+              title: tr('That did not work'),
+              text: _problem!,
+            ),
+          )
+        else if (_read != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: _OfPicture(
+              readReceipt(_read!.text, m.ledger.txns, failed, codes: _read!.codes, now: m.now),
+              onCorrect: (ref) => setState(() {
+                _read = null;
+                _field.text = ref;
+              }),
+            ),
+          ),
         if (q.length >= 2)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -155,6 +263,78 @@ class _CheckPageState extends State<CheckPage> {
             },
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// What the banks wrote about the receipt in a picture.
+class _OfPicture extends StatelessWidget {
+  const _OfPicture(this.r, {required this.onCorrect});
+  final Receipt r;
+  final ValueChanged<String> onCorrect;
+  @override
+  Widget build(BuildContext context) {
+    final m = context.model, h = context.hues;
+    final wrong = r.found.where((c) => c.txn != null && r.agrees(c.txn!) == false).firstOrNull;
+    final read = [...r.refs.take(1), for (final a in r.amounts.take(4)) m.money(a)];
+    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (r.empty)
+          gap(
+            _Card(
+              icon: Icons.image_not_supported_rounded,
+              color: h.palette[3],
+              title: tr('No payment found in the picture'),
+              text: tr(
+                'Take it from closer and straight, with all of the receipt in it, or write the reference above.',
+              ),
+            ),
+          )
+        else if (r.found.isEmpty)
+          gap(
+            _Card(
+              icon: Icons.help_rounded,
+              color: h.palette[3],
+              title: tr('No bank wrote about it'),
+              text: tr(
+                'A picture alone is no proof. If it was paid to you, wait for the message of your bank before you hand anything over.',
+              ),
+            ),
+          ),
+        if (wrong != null)
+          gap(
+            _Card(
+              icon: Icons.warning_rounded,
+              color: h.bad,
+              title: tr('The amount is not the same'),
+              text: tr('The bank wrote {0}, and that is not in the picture. It may have been changed.', [
+                m.money(wrong.txn!.p.amount),
+              ]),
+            ),
+          ),
+        for (final c in r.found) gap(_Result(c)),
+        if (r.alike.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+            child: Text(
+              r.refs.isEmpty
+                  ? tr('Lately there was this, of the same amount:')
+                  : tr('Lately there was this, of the same amount but with another reference:'),
+              style: context.text.bodyMedium,
+            ),
+          ),
+          for (final c in r.alike) gap(_Result(c)),
+        ],
+        if (read.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(tr('Read in the picture: {0}', [read.join(' · ')]), style: context.text.bodySmall),
+          ),
+        if (r.found.isEmpty && r.refs.isNotEmpty)
+          TextButton(onPressed: () => onCorrect(r.refs.first), child: Text(tr('Correct the reference'))),
       ],
     );
   }

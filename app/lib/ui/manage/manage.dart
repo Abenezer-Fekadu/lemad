@@ -22,7 +22,7 @@ import 'phone.dart';
 import 'publish.dart';
 import 'restart.dart';
 import 'tips.dart';
-import 'together.dart';
+import 'groups.dart';
 
 /// The place to go over everything.
 class ManagePage extends StatelessWidget {
@@ -131,11 +131,11 @@ class ManagePage extends StatelessWidget {
             ),
             Line(
               icon: Icons.group_rounded,
-              title: tr('Shared budget'),
-              text: tr('With your partner, family or friends'),
-              value: m.people.isEmpty ? null : '${m.people.length + 1}',
+              title: tr('Groups'),
+              text: m.groups.isEmpty ? tr('Share some payments with family or friends') : null,
+              value: m.groups.isEmpty ? null : '${m.groups.length}',
               last: true,
-              onTap: () => go(const TogetherPage()),
+              onTap: () => go(const GroupsPage()),
             ),
           ]),
           Head(tr('Messages')),

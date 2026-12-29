@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Flow;
@@ -27,8 +28,10 @@ import 'package:lemad/ui/manage/phone.dart';
 import 'package:lemad/ui/manage/publish.dart';
 import 'package:lemad/ui/manage/restart.dart';
 import 'package:lemad/ui/manage/tips.dart';
-import 'package:lemad/ui/manage/together.dart';
+import 'package:lemad/data/groups.dart';
+import 'package:lemad/ui/manage/groups.dart';
 import 'package:lemad/ui/calendar.dart';
+import 'package:lemad/ui/parts.dart';
 import 'package:lemad/ui/check.dart';
 import 'package:lemad/ui/fees.dart';
 import 'package:lemad/ui/theme.dart';
@@ -103,6 +106,29 @@ void main() {
       }
       final nav = t.state<NavigatorState>(find.byType(Navigator).first);
       final txn = m.ledger.txns.firstWhere((x) => !x.incoming && x.fees > 0);
+      final home =
+          await t.runAsync(() async {
+                final g = await m.newGroup(
+                  kind: GroupKind.budget,
+                  name: 'Home of all of us in Addis Ababa',
+                  icon: 'home',
+                  myName: 'Abebe Bikila Demissie',
+                  others: ['Hana'],
+                  budget: 1000000,
+                );
+                await m.shareTxns(g, m.shareable(g).take(8));
+                return m.groups[g.id]!;
+              })
+              as Group;
+      final trip = m.groups['demo']!;
+      final other = Group(
+        id: 'other',
+        kind: GroupKind.costs,
+        name: 'Football on Saturdays',
+        icon: 'sport',
+        at: now,
+        members: {'a': Member('a', 'Hana', now, here: true), 'b': Member('b', 'Abel', now)},
+      ).codes().single;
       for (final page in <Widget>[
         const AccountsPage(),
         AccountPage(m.ledger.accounts.first.id),
@@ -133,7 +159,13 @@ void main() {
         const RestartPage(),
         const PublishPage(),
         const TipsPage(),
-        const TogetherPage(),
+        const GroupsPage(),
+        const GroupPage('demo'),
+        GroupPage(home.id),
+        PaymentsPage(home.id),
+        const PaymentsPage('demo', alike: true),
+        const GroupSettingsPage('demo'),
+        GroupSettingsPage(home.id),
       ]) {
         nav.push(MaterialPageRoute<void>(builder: (_) => page));
         await t.pumpAndSettle();
@@ -152,6 +184,11 @@ void main() {
         ('report', (c) => openReport(c, m.thisMonth)),
         ('backup', backUpNow),
         ('split', (c) => splitTxn(c, cost)),
+        ('share', (c) => shareOne(c, cost)),
+        ('shared', (c) => editShared(c, trip, trip.open.first)),
+        ('new shared', (c) => editShared(c, trip, null)),
+        ('code', askCode),
+        ('join', (c) => takeCode(c, other)),
       ]) {
         open(t.element(find.byType(Scaffold).first));
         await t.pumpAndSettle();
@@ -432,6 +469,107 @@ void main() {
     await t.pumpAndSettle();
     expect(now().places, hasLength(1));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a group is made, payments chosen, sent, and joined on another phone', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('lemad/native'), (_) async => null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copied = (c.arguments as Map)['text'] as String;
+      return null;
+    });
+    await show(t, m, size: const Size(412, 900));
+    BuildContext at() => t.element(find.byType(Scaffold).last);
+    at().go<void>(const GroupsPage());
+    await t.pumpAndSettle();
+    await t.tap(find.text('New group'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), 'Flat');
+    await t.enterText(find.byType(TextField).at(1), 'Sara');
+    await t.enterText(find.byType(TextField).at(2), 'Hana, Abel');
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Create'));
+    await t.tap(find.text('Create'));
+    await t.pumpAndSettle();
+    final id = m.groups.values.firstWhere((g) => g.name == 'Flat').id;
+    expect(m.groups[id]!.people.map((p) => p.name), ['Sara', 'Abel', 'Hana']);
+
+    await t.tap(find.text('Add payments'));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.byIcon(Icons.circle_outlined).first);
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.textContaining('Add 2'));
+    await t.pumpAndSettle();
+    expect(m.groups[id]!.open, hasLength(2));
+    await t.tap(find.text('Send 2 new'));
+    await t.pumpAndSettle();
+    expect(copied, contains(Group.site));
+    expect(m.groups[id]!.waiting, 0);
+
+    final o = await t.runAsync(demo) as AppModel;
+    await t.pumpWidget(const SizedBox());
+    await show(t, o, size: const Size(412, 900));
+    takeCode(at(), copied!);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hana'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Join'));
+    await t.pumpAndSettle();
+    expect(find.text('Flat'), findsOneWidget);
+    expect(o.groups[id]!.open, hasLength(2));
+    expect(o.groups[id]!.members[o.groups[id]!.me]!.name, 'Hana');
+    expect(o.groups[id]!.balances[o.groups[id]!.me], lessThan(0));
+    await t.tap(find.text('Paid').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Yes, paid'));
+    await t.pumpAndSettle();
+    expect(o.groups[id]!.open.first.back, isTrue);
+    // The same link once more does not open the page twice.
+    takeCode(at(), copied!);
+    await t.pumpAndSettle();
+    expect(find.byType(GroupPage), findsOneWidget);
+    expect(find.textContaining('is up to date'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a picture of a receipt is held against the messages', (t) async {
+    final m = await t.runAsync(demo) as AppModel;
+    final x = m.ledger.txns.firstWhere((x) => x.p.ref != null && x.p.ref!.length > 8);
+    Object? answer = {'text': 'Ref No ${x.p.ref}\nTotal ETB 987,654.00', 'codes': <String>[]};
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('lemad/native'), (c) async {
+      if (c.method != 'readPicture') return null;
+      if (answer is String) throw PlatformException(code: 'failed');
+      return answer;
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await show(t, m, size: const Size(412, 900));
+      t.element(find.byType(Scaffold).first).go<void>(const CheckPage(picture: 'shared'));
+      await t.pumpAndSettle();
+      expect(find.text('The amount is not the same'), findsOneWidget);
+      expect(find.text('Details'), findsOneWidget);
+      answer = {'text': 'Reference FT99999QQQQQ', 'codes': <String>[]};
+      await t.tap(find.text('Choose a picture'));
+      await t.pumpAndSettle();
+      expect(find.text('No bank wrote about it'), findsOneWidget);
+      await t.tap(find.text('Correct the reference'));
+      await t.pumpAndSettle();
+      expect(find.text('FT99999QQQQQ'), findsOneWidget);
+      answer = 'broken';
+      await t.tap(find.text('Take a photo'));
+      await t.pumpAndSettle();
+      expect(find.text('That did not work'), findsOneWidget);
+      answer = null;
+      await t.tap(find.text('Take a photo'));
+      await t.pumpAndSettle();
+      expect(find.text('FT99999QQQQQ'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('a day of the calendar opens', (t) async {

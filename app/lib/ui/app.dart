@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 import 'package:material_ui/material_ui.dart';
 import 'glyphs.dart';
 
+import '../data/groups.dart';
 import '../data/language.dart';
 import '../data/model.dart';
 import '../data/settings.dart';
@@ -15,6 +16,7 @@ import '../platform/native.dart';
 import '../platform/updates.dart';
 import 'activity.dart';
 import 'bar.dart';
+import 'check.dart';
 import 'fees.dart';
 import 'home.dart';
 import 'insights.dart';
@@ -25,6 +27,7 @@ import 'manage/bills.dart';
 import 'manage/budgets.dart';
 import 'manage/vault.dart';
 import 'manage/extractors.dart';
+import 'manage/groups.dart';
 import 'manage/manage.dart';
 import 'manage/messages.dart';
 import 'onboarding.dart';
@@ -46,6 +49,9 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
   AppModel get _m => widget.model;
   DateTime _looked = DateTime(0);
   bool _began = false;
+
+  /// A link that was opened before Lemad was set up.
+  String? _later;
 
   @override
   void initState() {
@@ -73,6 +79,8 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     if (_began || !_m.settings.onboarded) return;
     _began = true;
     unawaited(_resume());
+    if (_later case final p?) _open(p);
+    _later = null;
   }
 
   /// The widget follows what the app shows, but not each message of a long scan.
@@ -133,7 +141,10 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
     // After the first frame, when there is somewhere to go.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _shell.currentContext;
-      if (c == null) return;
+      if (c == null) {
+        if (payload.startsWith('link:')) _later = payload;
+        return;
+      }
       _nav.currentState?.popUntil((r) => r.isFirst);
       if (payload.startsWith('txn:')) {
         openTxn(c, payload.substring(4));
@@ -142,8 +153,18 @@ class _LemadAppState extends State<LemadApp> with WidgetsBindingObserver {
           openTxn(c, t.id);
           chooseCategory(c, t);
         }
+      } else if (payload.startsWith('link:') && _m.settings.demo) {
+        c.say(tr('These are only examples. Start with your own Lemad first, and then open the link again.'));
+      } else if (payload.startsWith('link:')) {
+        takeCode(c, payload.substring(5), open: true);
+      } else if (payload.startsWith('text:')) {
+        // Shared from another app: a group, or something about a payment.
+        final text = payload.substring(5);
+        Group.within(text) ? takeCode(c, text, open: true) : c.go<void>(CheckPage(text: text));
       } else {
         switch (payload) {
+          case 'picture':
+            c.go<void>(const CheckPage(picture: 'shared'));
           case 'day':
             openDay(c, _m.now);
           case 'cash':

@@ -11,8 +11,10 @@ import 'package:lemad/data/plan.dart';
 import 'package:lemad/data/report.dart';
 import 'package:lemad/data/sealed.dart';
 import 'package:lemad/data/settings.dart';
+import 'package:lemad/data/store.dart';
 import 'package:lemad/data/store_memory.dart';
-import 'package:lemad/data/together.dart';
+import 'dart:math';
+import 'package:lemad/data/groups.dart';
 import 'package:lemad/ui/parts.dart' show logos;
 import 'package:lemad/platform/updates.dart';
 import 'package:lemad_engine/lemad_engine.dart';
@@ -342,27 +344,253 @@ void main() {
     expect((r.before, r.after, r.messages, m.txn(t.id)!.note), (2, 2, 2, 'Mine'));
   });
 
-  test('a budget with others', () async {
-    final a = await fresh(), b = await fresh();
-    await a.ingest([cbe(debit)]);
-    await a.save(
-      (s) => s
-        ..shareName = 'Sara'
-        ..shareId = 'a',
+  group('groups', () {
+    Shared item(Group g, String title, int amount, {String? by, List<String>? among}) => Shared(
+      id: Group.newId(),
+      title: title,
+      amount: amount,
+      date: DateTime(2026, 12, 20),
+      by: by ?? g.me,
+      among: among ?? [for (final p in g.people) p.id],
+      category: 'Food & drink',
+      at: now,
     );
-    final code = 'Copy all of this\n\n${a.myself.code}\n\nSent from my phone';
-    expect(code, isNot(contains('Abel')));
-    await b.putPerson(Person.read(code));
-    expect(b.people.single.of(b.thisMonth).values.single, 101150);
-    // Once more replaces, and does not add.
-    await b.putPerson(Person.read(code));
-    expect(b.people, hasLength(1));
-    await expectLater(a.putPerson(Person.read(code)), throwsFormatException);
-    for (final bad in ['hello', 'lemad1:abc', a.myself.code.substring(0, 60)]) {
-      expect(() => Person.read(bad), throwsFormatException);
+    Future<(AppModel, AppModel, String)> two({GroupKind kind = GroupKind.costs}) async {
+      final a = await fresh(), b = await fresh();
+      final g = await a.newGroup(
+        kind: kind,
+        name: 'Trip',
+        icon: 'travel',
+        myName: 'Sara',
+        others: ['Hana', ' ', 'Abel'],
+      );
+      final x = Group.read(g.codes().single);
+      await b.joinGroup(x, as: x.people.firstWhere((p) => p.name == 'Hana').id);
+      await a.tellGroup(a.groups[g.id]!);
+      return (a, b, g.id);
     }
-    a.settings.shareCategories = [];
-    expect(a.myself.days, isEmpty);
+
+    Future<int> pass(AppModel from, AppModel to, String id, {bool all = false}) async {
+      final n = await to.takeGroup(
+        Group.read('Here:\n\n${from.groups[id]!.codes(all: all).join('\n\n')}\n\nSent from my phone'),
+      );
+      await from.tellGroup(from.groups[id]!);
+      return n;
+    }
+
+    test('only chosen payments are told, and nothing else of the message', () async {
+      final (a, b, id) = await two();
+      await a.ingest([cbe(credit), cbe(debit)]);
+      final out = a.ledger.txns.firstWhere((t) => !t.incoming);
+      expect(a.shareable(a.groups[id]!).map((t) => t.id), [out.id]);
+      expect(await pass(a, b, id), 0);
+      await a.shareTxns(a.groups[id]!, [out]);
+      // Not twice.
+      await a.shareTxns(a.groups[id]!, [out]);
+      expect(a.groups[id]!.open, hasLength(1));
+      expect(a.shareable(a.groups[id]!), isEmpty);
+      final wire = jsonEncode(a.groups[id]!.toJson()['all']);
+      for (final secret in ['4821', '6238', '623850', out.id, 'CBE']) {
+        expect(wire, isNot(contains(secret)));
+      }
+      expect(await pass(a, b, id), 1);
+      final got = b.groups[id]!.open.single;
+      expect((got.title, got.amount, got.date), ('Abel Tesfaye', 101150, DateTime(2026, 12, 26)));
+      expect(b.groups[id]!.members[got.by]!.name, 'Sara');
+      // 1,011.50 for three, of whom Sara paid all.
+      expect(b.groups[id]!.balances.values.reduce((x, y) => x + y), 0);
+      expect(b.groups[id]!.balances[got.by], 101150 - a.groups[id]!.open.single.parts[got.by]!);
+      // Taking it in once more changes nothing.
+      expect(await pass(a, b, id), 0);
+      expect(b.groups[id]!.open, hasLength(1));
+    });
+
+    test('are kept, and come back with a backup', () async {
+      final store = MemoryStore(), m = await fresh(store);
+      var g = await m.newGroup(kind: GroupKind.budget, name: 'ቤት', icon: 'home', myName: 'ሳራ', budget: 500000);
+      await m.putGroup(g.put([item(g, 'ዳቦ', 3050)], now));
+      g = m.groups.values.single;
+      final again = (await fresh(store)).groups.values.single;
+      expect(jsonEncode(again.toJson()), jsonEncode(g.toJson()));
+      expect((again.name, again.open.single.title, again.budget, again.me), ('ቤት', 'ዳቦ', 500000, g.me));
+      final other = await fresh();
+      await other.restore(await m.backup());
+      expect(jsonEncode(other.groups.values.single.toJson()), jsonEncode(g.toJson()));
+    });
+
+    test('who owes whom', () async {
+      final (a, _, id) = await two();
+      var g = a.groups[id]!;
+      final [me, x, y] = [for (final p in g.people) p.id];
+      g = g.put([
+        item(g, 'Hotel', 100000),
+        item(g, 'Taxi', 30000, by: x, among: [me, x]),
+      ], now);
+      expect(g.balances.values.reduce((p, q) => p + q), 0);
+      final pay = g.settle;
+      expect(pay, hasLength(2));
+      for (final (from, to, n) in pay) {
+        g = g.put([
+          Shared(id: Group.newId(), title: '', amount: n, date: now, by: from, among: [to], back: true, at: now),
+        ], now);
+      }
+      expect(g.balances.values.toSet(), {0});
+      expect(g.settle, isEmpty);
+      expect(g.uses(y), isTrue);
+    });
+
+    test('the last change wins on both phones, also when their clocks disagree', () async {
+      final (a, b, id) = await two();
+      var g = a.groups[id]!;
+      // The clock of Sara is a year ahead.
+      final x = item(g, 'Dinner', 90000);
+      await a.putGroup(g = g.put([x], now.add(const Duration(days: 1))));
+      await pass(a, b, id);
+      final h = b.groups[id]!;
+      await b.putGroup(h.put([h.items[x.id]!.copyWith(amount: 95000)], now));
+      await pass(b, a, id);
+      expect(a.groups[id]!.items[x.id]!.amount, 95000);
+      await a.putGroup(a.groups[id]!.put([a.groups[id]!.items[x.id]!.copyWith(gone: true)], now));
+      await pass(a, b, id);
+      expect(b.groups[id]!.open, isEmpty);
+      // An old code does not bring it back.
+      await b.takeGroup(Group.read(g.codes().single));
+      expect(b.groups[id]!.open, isEmpty);
+    });
+
+    test('a large one sends only what is new, and notices what got lost', () async {
+      final (a, b, id) = await two();
+      final r = Random(1);
+      String word() => String.fromCharCodes([for (var i = 0; i < 9; i++) 97 + r.nextInt(26)]);
+      Future<void> add(int n) async {
+        final g = a.groups[id]!;
+        await a.putGroup(g.put([for (var i = 0; i < n; i++) item(g, word(), 100 + r.nextInt(900000))], now));
+      }
+
+      await add(300);
+      final many = a.groups[id]!.codes();
+      expect(many.length, greaterThan(3));
+      for (final c in many) {
+        expect(c.length, lessThan(2600));
+      }
+      // In any order, one by one.
+      for (final c in [...many]..shuffle(r)) {
+        await b.takeGroup(Group.read(c));
+      }
+      expect(b.groups[id]!.open, hasLength(300));
+      expect(b.groups[id]!.missing, isEmpty);
+      await a.tellGroup(a.groups[id]!);
+
+      // Hana joined and sends hers, so that Sara knows of her, and everything goes out once more for her.
+      await pass(b, a, id, all: true);
+      expect(a.groups[id]!.whole, isTrue);
+      await a.tellGroup(a.groups[id]!);
+
+      await add(2);
+      final lost = a.groups[id]!.codes();
+      expect(lost, hasLength(1));
+      expect(lost.single.length, lessThan(700));
+      await a.tellGroup(a.groups[id]!);
+      await add(1);
+      await pass(a, b, id);
+      expect(b.groups[id]!.open, hasLength(301));
+      expect(b.groups[id]!.missing.single.name, 'Sara');
+      await b.takeGroup(Group.read(lost.single));
+      expect(b.groups[id]!.open, hasLength(303));
+      expect(b.groups[id]!.missing, isEmpty);
+    });
+
+    test('phones that all changed things end up the same, whatever way the codes went', () async {
+      for (var seed = 0; seed < 25; seed++) {
+        final r = Random(seed);
+        final (a, b, id) = await two();
+        final c = await fresh();
+        await c.joinGroup(Group.read(b.groups[id]!.codes(all: true).join(' ')), name: 'Lily');
+        final all = [a, b, c];
+        for (var step = 0; step < 40; step++) {
+          final m = all[r.nextInt(3)], g = m.groups[id]!, at = now.add(Duration(minutes: r.nextInt(600) - 300));
+          final open = g.open;
+          switch (r.nextInt(5)) {
+            case 0 || 1:
+              await m.putGroup(g.put([item(g, 'x$step', r.nextInt(9999) + 1)], at));
+            case 2 when open.isNotEmpty:
+              await m.putGroup(g.put([open[r.nextInt(open.length)].copyWith(amount: step + 1)], at));
+            case 3 when open.isNotEmpty:
+              await m.putGroup(g.put([open[r.nextInt(open.length)].copyWith(gone: true)], at));
+            default:
+              await pass(m, all[r.nextInt(3)], id);
+          }
+        }
+        for (var i = 0; i < 2; i++) {
+          for (final x in all) {
+            for (final y in all) {
+              if (x != y) await pass(x, y, id, all: true);
+            }
+          }
+        }
+        String of(AppModel m) => jsonEncode(m.groups[id]!.toJson()['all']);
+        expect(of(b), of(a), reason: '$seed');
+        expect(of(c), of(a), reason: '$seed');
+        for (final m in all) {
+          expect(m.groups[id]!.missing, isEmpty, reason: '$seed');
+          expect(m.groups[id]!.balances.values.fold(0, (x, y) => x + y), 0);
+        }
+      }
+    });
+
+    test('later payments of the same name are offered', () async {
+      final (a, _, id) = await two();
+      await a.ingest([cbe(debit)]);
+      expect(a.alike(a.groups[id]!), isEmpty);
+      await a.shareTxns(a.groups[id]!, a.ledger.txns);
+      expect(a.alike(a.groups[id]!), isEmpty);
+      await a.putGroup(a.groups[id]!.copyWith(looked: DateTime(2026, 12, 1)));
+      await a.ingest([
+        cbe(
+          'Dear Sara, You have transfered ETB 300.00 to Abel Tesfaye on 26/12/2026 at 15:00:00 from your account 1*****4821. Your Current Balance is ETB 5,938.50.',
+        ),
+      ]);
+      expect(a.alike(a.groups[id]!).single.p.amount, 30000);
+    });
+
+    test('codes that are broken, old or made up do no harm', () async {
+      final (a, _, id) = await two();
+      final code = a.groups[id]!.codes().single;
+      for (final bad in ['', 'hello', 'lemad1:abc', code.substring(0, code.length - 9), '${Group.site}#2.AAAA']) {
+        expect(() => Group.read(bad), throwsFormatException);
+      }
+      expect(Group.within('look: $code!'), isTrue);
+    });
+
+    test('the shared budget of before becomes the same group on both phones', () async {
+      Future<AppModel> old(String me, String other) async {
+        final store = MemoryStore();
+        await store.put(C.meta, {
+          'settings': {'shareName': me, 'shareId': 'id-$me', 'shareBudget': 1200000},
+          'people': {
+            'all': [
+              {
+                'v': 1,
+                'id': 'id-$other',
+                'name': other,
+                'sent': now.millisecondsSinceEpoch,
+                'days': {
+                  '2500': {'Food': 5},
+                },
+              },
+            ],
+          },
+        });
+        return fresh(store);
+      }
+
+      final a = await old('Sara', 'Hana'), b = await old('Hana', 'Sara');
+      final id = a.groups.keys.single;
+      expect(b.groups.keys.single, id);
+      expect((a.groups[id]!.budget, a.groups[id]!.people.map((p) => p.name).join(' ')), (1200000, 'Sara Hana'));
+      await a.putGroup(a.groups[id]!.put([item(a.groups[id]!, 'Bread', 5000)], now));
+      expect(await pass(a, b, id), 1);
+    });
   });
 
   test('every logo is there, and belongs to a bank', () {
@@ -381,9 +609,7 @@ void main() {
     final s = Settings()
       ..font = 'soft'
       ..textSize = 1.12
-      ..bar = 'colour'
-      ..shareBudget = 5
-      ..shareCategories = ['food'];
+      ..bar = 'colour';
     final r = Settings((jsonDecode(jsonEncode(s.toJson())) as Map).cast());
     expect(r.toJson(), s.toJson());
   });

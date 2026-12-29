@@ -37,6 +37,10 @@ class Native {
   }
 
   Future<void> start() async {
+    if (kIsWeb) {
+      final link = web.takeLink();
+      if (link != null) onOpened?.call('link:$link');
+    }
     if (!_there) return;
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
@@ -163,6 +167,19 @@ class Native {
   Future<bool> canPin() async => android && (await _ask<bool>('canPin') ?? false);
   Future<void> pin() => _ask<bool>('pin');
 
+  /// Whether text can be read from pictures.
+  static bool get hasPictures => _there || kIsWeb;
+
+  /// Reads a picture on the device: from the "camera", the "gallery", or the one that was "shared" by another app.
+  /// Null if none was chosen.
+  Future<PictureText?> readPicture(String from) async {
+    if (kIsWeb) return web.readPicture(from == 'camera');
+    final m = await _ask<Map<Object?, Object?>>('readPicture', from);
+    return m == null
+        ? null
+        : (text: m['text'] as String? ?? '', codes: (m['codes'] as List? ?? const []).cast<String>());
+  }
+
   /// Asks for a folder that Lemad may write to from then on. Null if none was chosen.
   Future<({String folder, String name})?> pickFolder() async {
     final m = android ? await _ask<Map<Object?, Object?>>('pickFolder') : null;
@@ -181,6 +198,9 @@ class Native {
   Future<void> install(String path) => _ask<bool>('install', path);
   Future<int> sdk() async => android ? await _ask<int>('sdk') ?? 0 : 0;
 }
+
+/// The text of a picture, and what its QR codes say.
+typedef PictureText = ({String text, List<String> codes});
 
 /// How far a new version is: "asked" for, "running", "waiting" for a connection, "done" or "failed".
 class Fetched {

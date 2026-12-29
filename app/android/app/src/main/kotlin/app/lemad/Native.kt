@@ -3,6 +3,7 @@ package app.lemad
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -25,7 +26,7 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
     private val channel = MethodChannel(messenger, "lemad/native").apply { setMethodCallHandler(this@Native) }
     private val main = Handler(Looper.getMainLooper())
     private var asking: Pair<Int, MethodChannel.Result>? = null
-    private var picking: MethodChannel.Result? = null
+    private var picking: Pair<Int, MethodChannel.Result>? = null
     private var ready = false
     private var payload: String? = null
     var onReady: (() -> Unit)? = null
@@ -60,20 +61,37 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         result.success(if (code == SMS) can(Manifest.permission.READ_SMS) else canNotify())
     }
 
-    /** A folder was chosen, or none. */
-    fun chosen(code: Int, folder: Uri?) {
-        if (code != FOLDER) return
-        val result = picking ?: return
+    /** A folder or a picture was chosen, or none. */
+    fun chosen(code: Int, ok: Boolean, uri: Uri?) {
+        val (asked, result) = picking ?: return
+        if (code != asked) return
         picking = null
-        if (folder == null) result.success(null) else later(result) { Files.take(context, folder) }
+        when {
+            !ok -> result.success(null)
+            code == FOLDER -> if (uri == null) result.success(null) else later(result) { Files.take(context, uri) }
+            code == CAMERA -> read(result)
+            uri == null -> result.success(null)
+            else -> read(result) { Pictures.keep(context, uri) }
+        }
     }
 
-    private fun pick(result: MethodChannel.Result) {
-        val a = activity ?: return result.success(null)
-        picking?.success(null)
-        picking = result
+    /** Reading may take some seconds, and must not hold up what else is asked. */
+    private fun read(result: MethodChannel.Result, first: () -> Unit = {}) = Thread {
         try {
-            a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)
+            first()
+            val r = Pictures.read(context)
+            main.post { result.success(r) }
+        } catch (e: Throwable) {
+            main.post { result.error("failed", e.message, null) }
+        }
+    }.start()
+
+    private fun pick(code: Int, what: Intent, result: MethodChannel.Result) {
+        val a = activity ?: return result.success(null)
+        picking?.second?.success(null)
+        picking = code to result
+        try {
+            a.startActivityForResult(what, code)
         } catch (e: Exception) {
             picking = null
             result.error("failed", e.message, null)
@@ -180,14 +198,21 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
             }
             "canPin" -> result.success(Glance.canPin(context))
             "pin" -> result.success(Glance.pin(context))
-            "pickFolder" -> pick(result)
+            "pickFolder" -> pick(FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), result)
+            "readPicture" -> when (call.arguments) {
+                "camera" -> pick(CAMERA, Pictures.take(context), result)
+                "shared" -> read(result)
+                else -> pick(PICTURE, Pictures.choose(), result)
+            }
             "keep" -> later(result) { Files.keep(context, call.argument("folder")!!, call.argument("name")!!, call.argument("bytes")!!) }
             "shareFile" -> io.execute {
                 val send = try { Files.share(context, call.argument("name")!!, call.argument("mime")!!, call.argument("bytes")!!) } catch (e: Exception) { null }
                 main.post { if (send == null) result.success(false) else start(result, send) }
             }
             "sdk" -> result.success(Build.VERSION.SDK_INT)
-            "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null))
+            "share" -> start(result, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String), null)
+                // Not to Lemad itself, which takes in texts as well.
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, OpenActivity::class.java))))
             "open" -> start(result, Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
             else -> result.notImplemented()
         }
@@ -214,6 +239,8 @@ class Native(private val context: Context, messenger: BinaryMessenger, private v
         private const val SMS = 71
         private const val NOTIFY = 72
         private const val FOLDER = 7300
+        private const val PICTURE = 7301
+        private const val CAMERA = 7302
         private val io = Executors.newSingleThreadExecutor()
 
         /** Whether someone looks at the app. Behind other apps, nothing may be opened. */

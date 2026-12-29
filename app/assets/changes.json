@@ -1,5 +1,37 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-29",
+    "title": "Share only what you choose",
+    "changes": [
+      {
+        "icon": "group",
+        "title": "Groups",
+        "text": "Split a trip or a flat, or keep one budget at home. You pick the payments that go in, and nothing else is shared"
+      },
+      {
+        "icon": "budget",
+        "title": "Who owes whom",
+        "text": "Lemad works it out, with few payments, and you tick off what was paid back"
+      },
+      {
+        "icon": "link",
+        "title": "A link instead of a server",
+        "text": "Send it in any app. It holds only the group, and what is new is added on the other phone"
+      },
+      {
+        "icon": "check",
+        "title": "Check a payment from a picture",
+        "text": "Take a photo of a receipt, or choose a screenshot. It is read on your device and compared with what your bank wrote"
+      },
+      {
+        "icon": "message",
+        "title": "The shared budget is a group now",
+        "text": "The people and the budget are still there. Choose payments and send the link once more. Everyone needs this version"
+      }
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-28",
     "title": "Plan ahead",

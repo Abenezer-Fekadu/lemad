@@ -5,6 +5,7 @@
   "buildCommand": "bash tool/vercel.sh",
   "outputDirectory": "app/build/web",
   "rewrites": [
+    { "source": "/g", "destination": "/g.html" },
     { "source": "/altstore.json", "destination": "https://abenezer-fekadu.github.io/lemad/altstore.json" }
   ]
 }

@@ -19,8 +19,8 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 - **Split a payment** over several categories.
 - **A widget** with what you spent today and what is left of the budget (Android).
 - **Backups with a password**, by hand or by themselves into a folder of yours (Android).
-- **Check a payment** by its reference, amount or receipt: did it go through, fail or come back?
-- **Shared budgets**: each person sends a code with what they spent by day and category. No server, no names, no messages.
+- **Check a payment** by its reference, its amount, or a photo or screenshot of the receipt: did it go through, fail or come back? Pictures are read on the device.
+- **Groups** without a server: choose the payments that belong to a trip, a flat or a home, and send them as a link in any app. Lemad works out who owes whom, or keeps one budget for all.
 - **Charts** by month, day, weekday, hour and category, in the Gregorian or the Ethiopian calendar. Money can be a river from where it came to where it went, bubbles, a ring to run a finger around, tiles, bars or lines, and what is left of the budget is water in a tank.
 - **Your own way**: categories, budgets, notes, cash, nine colours, six typefaces, the size of the text, the bar, and what is on the home page.
 - **Four languages**: English, አማርኛ, Afaan Oromoo and ትግርኛ.
@@ -106,14 +106,14 @@ flutter test
 
 ### Release
 
-Raise `version` in `app/pubspec.yaml` (both parts: `1.5.1+9`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
+Raise `version` in `app/pubspec.yaml` (both parts: `1.6.1+10`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
 
 The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 
 The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
 
 ```sh
-flutter build appbundle --release --dart-define=LEMAD_VERSION=1.5.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
+flutter build appbundle --release --dart-define=LEMAD_VERSION=1.6.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play
 ```
 
 The texts, pictures and answers for the store are in `store`.
