@@ -12,6 +12,21 @@ Google Play has no listing in Afaan Oromo or Tigrinya. The app itself speaks bot
 - Feature graphic: `images/banner-en.png`, and `banner-am.png` for Amharic
 - Phone screenshots: `images/en-1.jpg` to `en-8.jpg`, and `am-1.jpg` to `am-8.jpg` for Amharic. The amounts in them are made up
 
+## Release notes for 1.6.0
+
+At most 500 characters for each language. Paste them with the tags.
+
+<en-US>
+• Groups: split a trip or a flat, or keep one budget at home. You choose the payments, and send them as a link
+• Lemad works out who owes whom
+• Check a payment from a photo or a screenshot of the receipt. It is read on your phone
+</en-US>
+<am>
+• ቡድኖች፦ የጉዞ ወይም የቤት ወጪ ይካፈሉ፣ ወይም አንድ በጀት ይጋሩ። ክፍያዎቹን እርስዎ ይመርጣሉ፣ እንደ ሊንክ ይልካሉ
+• ማን ለማን ዕዳ እንዳለበት ልማድ ያሰላል
+• ክፍያን ከደረሰኝ ፎቶ ወይም ምስል ያረጋግጡ። በስልክዎ ላይ ይነበባል
+</am>
+
 ## English (en-US, the main one)
 
 ### App name
@@ -88,11 +103,11 @@ Lemad cannot move money, does not lend, and never asks for the PIN or password o
 • በራስዎ ሒሳቦች መካከል የተዘዋወረው እንደ ገቢም ሆነ ወጪ አይቆጠርም
 
 ማድረግ የሚችሉት
-• ክፍያ ያረጋግጡ፦ ተሳክቷል፣ ከሽፏል ወይስ ተመልሷል?
+• ክፍያን በማጣቀሻ ቁጥር ወይም በደረሰኙ ምስል ያረጋግጡ፦ ተሳክቷል፣ ከሽፏል ወይስ ተመልሷል?
 • በጀት ያውጡ፤ ከማለቁ በፊት ልማድ ይነግርዎታል
 • ቋሚ ክፍያዎችን ከቀናቸው በፊት ይወቁ፤ ለግቦችዎም ይቆጥቡ
 • ያልተለመደ ክፍያ ሲኖር ይወቁ፦ በጣም የበለጠ፣ ሁለት ጊዜ የተከፈለ ወይም አዲስ ኮሚሽን ያለው
-• ከትዳር አጋርዎ፣ ከቤተሰብ ወይም ከጓደኞች ጋር ያለ ስምና መልእክት በጀት ይጋሩ
+• ከቤተሰብ ወይም ከጓደኞች ጋር ወጪ ይካፈሉ ወይም በጀት ይጋሩ፦ የመረጧቸውን ክፍያዎች ብቻ፣ ያለ መለያ
 • በስም፣ በመጠን፣ በማጣቀሻ፣ በሒሳብ ወይም በምድብ ይፈልጉ
 • የራስዎን ምድቦች ይፍጠሩ፣ ማስታወሻና ጥሬ ገንዘብ ይጨምሩ
 • መተግበሪያውን በፒን፣ በጣት አሻራ ወይም በፊት ይቆልፉ
