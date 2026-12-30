@@ -383,6 +383,11 @@ void main() {
       read('Your account 1*****4821 was debited with ETB 2992913706. Your balance is ETB 827.22'),
       isA<NotTransaction>(),
     );
+    final e = of(
+      '[-EBIRR-COOPay-]\n With Ref No:2990001116 ETB3,150,Charges: ETB1.5 with VAT: ETB0.23 sent to HANA BEKELE(911223344) '
+      'at 05/12/26 12:34:32, Your balance is ETB202.86. https://receipt.ebirr.com/coopay/hAb0xdCP3JsMQtjsWjjSQ',
+    );
+    expect((e.amount, e.fees, e.balance, e.party, e.ref), (315000, 173, 20286, 'Hana Bekele', '2990001116'));
     expect(parseMoney('12,345,678.90'), 1234567890);
     expect(parseMoney('2,992,913,706.00'), isNull);
   });
