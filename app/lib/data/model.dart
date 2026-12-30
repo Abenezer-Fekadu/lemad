@@ -401,6 +401,9 @@ class AppModel extends ChangeNotifier {
   }
 
   /// "ETB 1,234.50", or dots if amounts are hidden.
+  /// Without the cents if there are none, for a sentence.
+  String short(int santim) => money(santim, cents: santim % 100 != 0);
+
   String money(int santim, {bool sign = false, bool? cents, bool unit = true}) {
     final u = unit ? '${settings.currency}\u00a0' : '';
     final s = santim < 0 ? '−' : (sign && santim > 0 ? '+' : '');
@@ -1036,6 +1039,24 @@ class AppModel extends ChangeNotifier {
   }
 
   // ---- what stands out
+
+  (DateTime, Ledger, List<(Account, FeeTip)>)? _tips;
+
+  /// How transfers from each account can cost less, where enough is known to say so.
+  List<(Account, FeeTip)> get feeTips {
+    final today = dayOf(now);
+    if (_tips case (final d, final l, final tips) when d == today && identical(l, ledger)) return tips;
+    final open = [
+      for (final a in ledger.accounts)
+        if (!a.foreign && metaOf(a).state != 'closed') a,
+    ];
+    final tips = [
+      for (final a in open)
+        if (feeTip(a, others: open, now: now, nameOf: nameOf) case final t?) (a, t),
+    ];
+    _tips = (today, ledger, tips);
+    return tips;
+  }
 
   (DateTime, List<(Txn, Unusual)>)? _odd;
 

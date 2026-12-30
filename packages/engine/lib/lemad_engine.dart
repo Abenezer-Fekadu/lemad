@@ -12,6 +12,7 @@ export 'src/model.dart';
 export 'src/reader.dart';
 export 'src/receipt.dart';
 export 'src/samples.dart';
+export 'src/saving.dart';
 export 'src/unusual.dart';
 export 'src/words.dart';
 export 'src/writer.dart';

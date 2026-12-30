@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.1",
+    "date": "2026-12-30",
+    "title": "Transfers that cost less",
+    "changes": [
+      {
+        "icon": "fees",
+        "title": "A tip for each account",
+        "text": "Fees and VAT, and the page of each account, say how your next transfer can cost less, from what your banks really charged you"
+      }
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-29",
     "title": "Share only what you choose",

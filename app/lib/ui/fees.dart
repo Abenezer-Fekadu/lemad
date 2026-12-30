@@ -1,6 +1,7 @@
 import 'package:lemad_engine/lemad_engine.dart';
 import 'package:material_ui/material_ui.dart' hide Flow;
 
+import 'accounts.dart';
 import 'activity.dart';
 import 'charts.dart';
 import 'parts.dart';
@@ -43,6 +44,7 @@ class _FeesPageState extends State<FeesPage> {
     }
     final service = all - vat - levy;
     String money(int v) => m.money(v, unit: false);
+    final tips = m.feeTips;
 
     final groups = <String, (String, int, int, Widget?)>{};
     for (final t in paid) {
@@ -188,6 +190,28 @@ class _FeesPageState extends State<FeesPage> {
             ],
           ),
         ),
+        if (tips.isNotEmpty) ...[
+          Head(tr('Your next transfer')),
+          Lines([
+            for (final (a, t) in tips)
+              Line(
+                leading: BankBadge(a.bank, size: 36, color: m.colorOf(a)),
+                title: m.nameOf(a),
+                text: '${t.title}. ${t.text(m.short)}',
+                last: a == tips.last.$1,
+                onTap: () => context.go(AccountPage(a.id)),
+              ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              tr(
+                'From what you were charged in the last six months. A fee can differ by where the money goes, so look at the one that your bank shows before you send.',
+              ),
+              style: context.text.bodySmall,
+            ),
+          ),
+        ],
         if (sample != null) ...[
           Head(tr('How it comes about')),
           Panel(

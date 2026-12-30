@@ -4,6 +4,7 @@ import 'package:lemad_engine/lemad_engine.dart';
 import '../data/model.dart';
 import 'activity.dart';
 import 'charts.dart';
+import 'fees.dart';
 import 'icons.dart';
 import 'parts.dart';
 import 'theme.dart';
@@ -253,6 +254,7 @@ class _AccountPageState extends State<AccountPage> {
       _ when checked > 0 => (Icons.verified_rounded, h.good, tr('Everything adds up')),
       _ => (Icons.info_outline_rounded, h.soft, tr('Too little is known yet')),
     };
+    final tip = m.feeTips.where((t) => t.$1.id == id).firstOrNull?.$2;
     String moved(Txn x) => '${m.money(x.p.amount, unit: false)} · ${dayName(m, x.date)}';
 
     return Page2(
@@ -385,6 +387,30 @@ class _AccountPageState extends State<AccountPage> {
             ],
           ),
         ),
+        if (tip != null)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => context.go(const FeesPage()),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, size: 18, color: h.soft),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: '${tip.title}. ',
+                        style: context.text.bodySmall!.w(620),
+                        children: [TextSpan(text: tip.text(m.short), style: context.text.bodySmall)],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Head(tr('Transactions'), trailing: Text('${list.length}', style: context.text.bodySmall)),
         Pick<Flow?>(
           value: _flow,
