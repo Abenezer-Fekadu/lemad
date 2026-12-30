@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.2",
+    "date": "2026-12-30",
+    "title": "Amounts put right",
+    "changes": [
+      {
+        "icon": "check",
+        "title": "No more billions",
+        "text": "The number of an account or a phone is no longer taken for the amount. Your messages are read again once, so wrong ones are put right by themselves"
+      }
+    ]
+  },
+  {
     "version": "1.6.1",
     "date": "2026-12-30",
     "title": "Transfers that cost less",

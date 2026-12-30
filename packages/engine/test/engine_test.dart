@@ -369,4 +369,31 @@ void main() {
     }
     expect(sw.elapsed, lessThan(const Duration(seconds: 30)));
   });
+
+  test('a number of an account or a phone is never the amount', () {
+    Parsed of(String s) => (read(s) as Reading).parsed;
+    for (final n in ['2992913706', '0929913706', '500123']) {
+      final p = of('You have transferred to $n ETB 500.00 on 04/12/2026. Your current balance is ETB 827.22.');
+      expect((p.amount, p.balance), (50000, 82722), reason: n);
+      final after = of('You have sent 500.00 ETB to $n on 04/12/2026. Your current balance is 827.22 ETB.');
+      expect((after.amount, after.balance), (50000, 82722), reason: n);
+    }
+    expect(of('You have paid 100.00 ETB 04/12/2026 to Hana. Balance 50.00 ETB').amount, 10000);
+    expect(
+      read('Your account 1*****4821 was debited with ETB 2992913706. Your balance is ETB 827.22'),
+      isA<NotTransaction>(),
+    );
+    expect(parseMoney('12,345,678.90'), 1234567890);
+    expect(parseMoney('2,992,913,706.00'), isNull);
+  });
+
+  test('an extractor that finds such a number does not fit', () {
+    final e = Extractor(
+      id: 'x',
+      bank: 'cbe',
+      format: 'You have transferred to {amount} ETB {*}. Your current balance is ETB {balance}',
+      flow: Flow.outgoing,
+    );
+    expect(e.parse('You have transferred to 2992913706 ETB 500.00. Your current balance is ETB 827.22'), isNull);
+  });
 }

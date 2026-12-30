@@ -45,6 +45,37 @@ void main() {
     expect((t.p.amount, t.fees, t.verified), (100000, 1150, true));
   });
 
+  test('what an older version read wrong is put right by the update', () async {
+    final store = MemoryStore();
+    final a = await fresh(store);
+    await a.ingest([
+      cbe('You have transferred to 2992913706 ETB 500.00 on 26/12/2026. Your current balance is ETB 827.22.'),
+    ]);
+    expect(a.ledger.txns.single.p.amount, 50000);
+
+    final MapEntry(key: id, value: doc) = (await store.all(C.messages)).entries.single;
+    final wrong = {
+      ...doc,
+      'parsed': {...doc['parsed']! as Map<String, Object?>, 'amount': 299291370600},
+    };
+    await store.put(C.messages, {id: jsonDecode(jsonEncode(wrong)) as Map<String, Object?>});
+    await store.put(C.extractors, {
+      'cbe/old@1': Extractor(
+        id: 'old',
+        bank: 'cbe',
+        format: 'You have transferred to {*} {amount} ETB {*}. Your current balance is ETB {balance}',
+        flow: Flow.outgoing,
+        origin: Origin.learned,
+      ).toJson(),
+    });
+    expect((await fresh(store)).ledger.txns.single.p.amount, 299291370600);
+
+    await store.delete(C.meta, ['readerVersion']);
+    final b = await fresh(store);
+    expect(b.ledger.txns.single.p.amount, 50000);
+    expect(b.engine.extractors.any((e) => e.id == 'old'), isFalse);
+  });
+
   test('a removed message stays away, until it is brought back', () async {
     final store = MemoryStore();
     final a = await fresh(store);

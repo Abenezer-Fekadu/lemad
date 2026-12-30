@@ -279,7 +279,18 @@ class AppModel extends ChangeNotifier {
     for (final m in messages.values) {
       (_byPrint[fingerprint(m.sender, m.body)] ??= []).add(m.id);
     }
-    // A new version of the pack, with the app or without, reads everything again.
+    // A new way of reading reads everything again, and forgets what was learned in the old one.
+    final reader = meta['readerVersion']?['version'];
+    if (reader != readerVersion) {
+      if (messages.isNotEmpty) {
+        engine.extractors = engine.extractors.where((e) => e.origin != Origin.learned).toList();
+        await _readAgain((_) => true);
+      }
+      await _store.put(C.meta, {
+        'readerVersion': {'version': readerVersion},
+      });
+    }
+    // So does a new version of the pack, with the app or without.
     final before = meta['packVersion']?['version'];
     packVersion = pack.version;
     if (before != packVersion) {

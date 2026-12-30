@@ -20,10 +20,15 @@ class NotTransaction {
 
 RegExp _r(String s) => RegExp(s, caseSensitive: false);
 
+/// Goes up when messages are read in another way, so that those that are there are read again.
+const readerVersion = 2;
+
 const currency = r'(?:ETB|Birr|Br\b\.?)';
 final _money = _r(
   r'(?:(?<![A-Za-z])(ETB|Birr|Br\.?)\s*)?'
-  r'((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(ETB|Birr|Br)(?![A-Za-z]))?',
+  r'((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(ETB|Birr|Br)(?![A-Za-z])'
+  // In "to 500123 ETB 290.00" the currency belongs to what comes after it.
+  r'(?!\.?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\d,.]*\d|\s?[/:-]\s?\d|\s*(?:ETB|Birr|Br)(?![A-Za-z]))))?',
 );
 
 // The label with the furthest end wins, and among equals the first here.

@@ -128,6 +128,8 @@ class Extractor {
   Parsed? parse(String text, [String? squeezed]) {
     final f = match(text, squeezed);
     if (f == null) return null;
+    // Something that is no amount stands where one should: this is another format after all.
+    if (_money.any((n) => f[n] != null && parseMoney(f[n]) == null)) return null;
     int of(String n) => parseMoney(f[n]) ?? 0;
     final vat = of('vat'), levy = of('levy');
     final s = settle(text, parseMoney(f['amount']), of('fee'), vat, levy, parseMoney(f['total']));

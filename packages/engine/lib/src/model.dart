@@ -144,10 +144,14 @@ final _spaces = RegExp(r'[\s\u00a0\u200b\u200e\u200f\u202f\ufeff]+');
 /// One line, single spaces: carriers break messages at different places.
 String normalize(String body) => body.replaceAll(_spaces, ' ').replaceAll(_glued, ' ETB').trim();
 
+final _number = RegExp(r'^\d{9,}$');
+
+/// In santim, or null if it is no amount: a long number that is written in one piece is that of an account, a phone or a
+/// receipt, and nobody moves a billion birr by message.
 int? parseMoney(String? text) {
-  if (text == null) return null;
+  if (text == null || _number.hasMatch(text.trim())) return null;
   final v = double.tryParse(text.replaceAll(',', ''));
-  return v == null || !v.isFinite ? null : (v * 100).round();
+  return v == null || v >= 1e9 ? null : (v * 100).round();
 }
 
 /// The part of an account number that is the same however a bank masks it: up to its last four digits.
