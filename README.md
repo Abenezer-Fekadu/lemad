@@ -110,7 +110,7 @@ Raise `version` in `app/pubspec.yaml` (both parts: `1.6.1+10`), say what is new 
 
 The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 
-The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. To build it yourself:
+The same run makes the bundle for Google Play, to be downloaded from the page of the run as `google-play`. That version leaves updates to Google Play and shows letters in place of the logos of the banks. `--dart-define=LEMAD_LOGOS=true` brings the logos back. To build it yourself:
 
 ```sh
 flutter build appbundle --release --dart-define=LEMAD_VERSION=1.6.0 --dart-define=LEMAD_REPO=Abenezer-Fekadu/lemad --dart-define=LEMAD_STORE=play

@@ -7,7 +7,9 @@ plugins {
 }
 
 // The build for Google Play: flutter build appbundle --dart-define=LEMAD_STORE=play
-val play = (findProperty("dart-defines") as String?).orEmpty().split(",").any { String(Base64.getDecoder().decode(it)) == "LEMAD_STORE=play" }
+val defines = (findProperty("dart-defines") as String?).orEmpty().split(",").map { String(Base64.getDecoder().decode(it)) }
+val play = "LEMAD_STORE=play" in defines
+val withLogos = !play || "LEMAD_LOGOS=true" in defines
 
 // The key that every version is signed with. Android only installs an update that has the same one.
 val key: String? = System.getenv("LEMAD_KEYSTORE")
@@ -80,8 +82,8 @@ flutter {
     source = "../.."
 }
 
-// The logos belong to the banks, so they are not in the build for Google Play.
-if (play) tasks.configureEach {
+// The logos belong to the banks, so they are not in the build for Google Play, unless it is told otherwise.
+if (!withLogos) tasks.configureEach {
     if (name.startsWith("copyFlutterAssets")) doLast { outputs.files.forEach { it.walk().filter { d -> d.path.endsWith("flutter_assets/assets/banks") }.toList().forEach { d -> d.deleteRecursively() } } }
 }
 

@@ -290,7 +290,7 @@ class BankBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final round = BorderRadius.circular(size * .34);
-    if (!play && logos.contains(bank.id)) {
+    if (withLogos && logos.contains(bank.id)) {
       // With a colour of its own, an account is told from another of the same bank by its ring.
       final own = color != null && color != bank.color;
       return ExcludeSemantics(

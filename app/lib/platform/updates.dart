@@ -14,8 +14,11 @@ import 'native.dart';
 const repo = String.fromEnvironment('LEMAD_REPO', defaultValue: 'Abenezer-Fekadu/lemad');
 const version = String.fromEnvironment('LEMAD_VERSION', defaultValue: '1.0.0');
 
-/// The build for Google Play, which brings new versions itself and lets no app do that. It also shows no logos of banks.
+/// The build for Google Play, which brings new versions itself and lets no app do that.
 const play = String.fromEnvironment('LEMAD_STORE') == 'play';
+
+/// Google Play wants no logos of others without their permission, so its build shows letters, unless it is told otherwise.
+const withLogos = !play || bool.fromEnvironment('LEMAD_LOGOS');
 
 /// Google Play wants it in the app and on a page.
 const privacyPage = 'https://lemad.vercel.app/privacy.html';
