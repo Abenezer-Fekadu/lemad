@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.3",
+    "date": "2026-12-30",
+    "title": "Smaller downloads",
+    "changes": [
+      {
+        "icon": "update",
+        "title": "A file for your phone",
+        "text": "There is a small file for each kind of phone, and one for all. From now on Lemad gets the small one that fits yours"
+      }
+    ]
+  },
+  {
     "version": "1.6.2",
     "date": "2026-12-30",
     "title": "Amounts put right",

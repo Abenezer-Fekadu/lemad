@@ -927,4 +927,23 @@ void main() {
     });
     expect((r.version, '${r.apk}', r.size, r.sha256), ('1.2.0', 'https://x/a', 9, 'ab'));
   });
+
+  test('a phone gets the small file that fits it, or the one for all', () {
+    Map<String, Object?> file(String name) => {'name': name, 'browser_download_url': 'https://x/$name', 'size': 1};
+    final all = [
+      file('lemad-arm64-v8a-1.7.0.apk'),
+      file('lemad-1.7.0.ipa'),
+      file('lemad-1.7.0.apk'),
+      file('lemad-x86_64-1.7.0.apk'),
+    ];
+    String? of(String? processor, List<Object?> files) =>
+        Updates.readRelease({'tag_name': 'v1.7.0', 'assets': files}, processor: processor).apk?.pathSegments.last;
+    expect(of('arm64-v8a', all), 'lemad-arm64-v8a-1.7.0.apk');
+    expect(of('x86_64', all), 'lemad-x86_64-1.7.0.apk');
+    expect(of('armeabi-v7a', all), 'lemad-1.7.0.apk');
+    expect(of(null, all), 'lemad-1.7.0.apk');
+    expect(of('x86_64', [all.first]), isNull);
+    // Older versions take the first by name or by time, which is the one for all.
+    expect('lemad-1.7.0.apk'.compareTo('lemad-arm64-v8a-1.7.0.apk'), lessThan(0));
+  });
 }

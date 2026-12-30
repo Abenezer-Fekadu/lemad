@@ -109,7 +109,7 @@ class Updates extends ChangeNotifier {
       if (r.statusCode == 404) return _set(UpdateState.none);
       if (r.statusCode != 200) throw http.ClientException('GitHub answered ${r.statusCode}');
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, Object?>;
-      final found = readRelease(j);
+      final found = readRelease(j, processor: files.processor);
       if (compareVersions(found.version, version) <= 0) return _set(UpdateState.none);
       final same = release?.version == found.version;
       release = found;
@@ -124,12 +124,19 @@ class Updates extends ChangeNotifier {
   }
 
   @visibleForTesting
-  static Release readRelease(Map<String, Object?> j) {
+  static Release readRelease(Map<String, Object?> j, {String? processor}) {
     final tag = (j['tag_name'] as String).replaceFirst(RegExp('^v'), '');
-    final apk = (j['assets'] as List? ?? const [])
-        .cast<Map<String, Object?>>()
-        .where((a) => (a['name'] as String).endsWith('.apk'))
-        .firstOrNull;
+    // One for every phone, and small ones that say in their name for which processor they are.
+    const processors = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
+    Map<String, Object?>? small, whole;
+    for (final a in (j['assets'] as List? ?? const []).cast<Map<String, Object?>>()) {
+      final name = a['name'] as String;
+      if (!name.endsWith('.apk')) continue;
+      final its = processors.where(name.contains).firstOrNull;
+      if (its == null) whole ??= a;
+      if (its != null && its == processor) small ??= a;
+    }
+    final apk = small ?? whole;
     final digest = apk?['digest'] as String?;
     return Release(
       tag,

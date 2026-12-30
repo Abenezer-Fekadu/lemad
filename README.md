@@ -33,10 +33,15 @@ Your bank already tells you where your money goes, one message at a time. Lemad 
 
 ### Android
 
-1. Download the APK from the [newest release](../../releases/latest) and open it. Android asks once whether your browser may install apps.
+1. Download an APK from the [newest release](../../releases/latest) and open it. Android asks once whether your browser may install apps.
+   - `lemad-<version>.apk` works on every phone.
+   - `lemad-arm64-v8a-<version>.apk` is much smaller, and right for nearly all current phones.
+   - `lemad-armeabi-v7a-<version>.apk` is for old phones, and `lemad-x86_64-<version>.apk` for emulators and Chromebooks.
+
+   You can go from one to another at any time, and keep your data.
 2. Android 13 and newer keep apps from outside the Play Store from reading messages until you say so. If you are not asked for the permission, go to Settings, Apps, Lemad, tap the three dots at the top right and choose **Allow restricted settings**. Then allow SMS under Permissions. Lemad shows these steps too.
 
-After that it finds new versions by itself. Android 12 and newer install them without asking, once Lemad has updated itself for the first time.
+After that it finds new versions by itself, and gets the small file that fits. Android 12 and newer install them without asking, once Lemad has updated itself for the first time.
 
 ### iPhone
 
@@ -106,7 +111,7 @@ flutter test
 
 ### Release
 
-Raise `version` in `app/pubspec.yaml` (both parts: `1.6.1+10`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds a signed APK and an IPA, and publishes them.
+Raise `version` in `app/pubspec.yaml` (both parts: `1.6.1+10`), say what is new in `app/assets/changes.json`, and push to `main`. GitHub builds the signed APKs (`tool/apk.sh`) and an IPA, and publishes them. The APK for every phone has to stay the first in a release, as Lemad 1.6.2 and older take the first one.
 
 The web app is on Vercel, which builds it from every push to `main` as `vercel.json` and `tool/vercel.sh` say. The old address on GitHub Pages only says where it is now (`site`).
 

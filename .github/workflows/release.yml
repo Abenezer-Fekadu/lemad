@@ -78,14 +78,13 @@ jobs:
           LEMAD_KEYSTORE_PASSWORD: ${{ secrets.LEMAD_KEYSTORE_PASSWORD }}
         run: |
           echo "$LEMAD_KEYSTORE_BASE64" | base64 -d > "$LEMAD_KEYSTORE"
-          flutter build apk --release --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY
-          cp build/app/outputs/flutter-apk/app-release.apk lemad-${{ needs.plan.outputs.version }}.apk
+          ../tool/apk.sh
           flutter build appbundle --release --dart-define=LEMAD_VERSION=${{ needs.plan.outputs.version }} --dart-define=LEMAD_REPO=$GITHUB_REPOSITORY --dart-define=LEMAD_STORE=play
           cp build/app/outputs/bundle/release/app-release.aab lemad-${{ needs.plan.outputs.version }}.aab
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
-          path: app/lemad-*.apk
+          path: app/dist/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -148,7 +147,17 @@ jobs:
             exit
           fi
           python3 tool/notes.py "$VERSION" > notes.md
-          gh release create "v$VERSION" files/* --title "Lemad $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          # Lemad 1.6.2 and older take the first APK that they find, so the one for every phone is uploaded first, and its
+          # name comes first too.
+          gh release create "v$VERSION" --draft --title "Lemad $VERSION" --notes-file notes.md --target "$GITHUB_SHA" \
+            "files/lemad-$VERSION.apk#Lemad $VERSION for every phone (large)"
+          gh release upload "v$VERSION" "files/lemad-arm64-v8a-$VERSION.apk#Lemad $VERSION for current phones (64-bit ARM, small)"
+          gh release upload "v$VERSION" "files/lemad-armeabi-v7a-$VERSION.apk#Lemad $VERSION for old phones (32-bit ARM, small)"
+          gh release upload "v$VERSION" "files/lemad-x86_64-$VERSION.apk#Lemad $VERSION for emulators and Chromebooks (x86_64, small)"
+          if [ -f "files/lemad-$VERSION.ipa" ]; then
+            gh release upload "v$VERSION" "files/lemad-$VERSION.ipa#Lemad $VERSION for iPhones (AltStore, SideStore)"
+          fi
+          gh release edit "v$VERSION" --draft=false --latest
 
   # The old address of the web app: says where it is now, and keeps the old one for whoever still has data in it.
   # The list for AltStore is made here too, and Vercel passes it on.
